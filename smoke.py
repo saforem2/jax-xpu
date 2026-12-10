@@ -3,6 +3,8 @@ import numpy as np
 import jax
 import jax.numpy as jnp
 from jax.sharding import Mesh, NamedSharding, PartitionSpec as P
+from jax.sharding import PartitionSpec
+from jax.experimental.shard_map import shard_map
 
 print("jax version:", jax.__version__)
 print("devices:", jax.devices())
@@ -34,16 +36,18 @@ y = f(x, w).block_until_ready()
 t1 = time.time()
 print(f"sharded matmul ok shape={y.shape} in {t1-t0:.2f}s")
 
-from jax.lax import psum
-
-@jax.jit
-def f2(x):
-    return psum(x, axis_name="x")
-
-x2 = jax.device_put(np.ones(n, dtype=np.float32), NamedSharding(mesh, P("x")))
+# Explicit collective via shard_map: all-reduce a vector across the mesh axis.
+f_psum = jax.jit(
+    shard_map(
+        lambda x: jax.lax.psum(x, "x"),
+        mesh=mesh,
+        in_specs=P("x"),
+        out_specs=P("x"),
+    )
+)
+x2 = jax.device_put(np.arange(n, dtype=np.float32) + 1.0, NamedSharding(mesh, P("x")))
 try:
-    with mesh:
-        out = f2(x2).block_until_ready()
+    out = f_psum(x2).block_until_ready()
     print("psum ok:", np.asarray(out))
 except Exception as e:
     print("psum failed:", type(e).__name__, e)

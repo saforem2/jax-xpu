@@ -1,5 +1,5 @@
 #!/bin/bash -l
-#PBS -N jax-itex-smoke
+#PBS -N jax-smoke
 #PBS -q workq
 #PBS -A datascience
 #PBS -l select=1
