@@ -155,3 +155,45 @@ Progress:
 - Not yet: confirm wheel builds, install into a fresh venv, rerun single-node smoke,
   then 2-node probe. Expect API drift between XLA (pinned Nov 2024 commit
   `20a48259`) and oneAPI 2026.1 — that is the main risk.
+
+## Status update (2026-12-10)
+
+- Built `intel_extension_for_openxla-0.7.0` from the archived source (`df7043b9`) against
+  `oneapi/release/2026.1.0` (wheel in `~/jax-itex/wheels/`, installed in `~/jax-itex` venv).
+  Single-node smoke (12 tiles) passes: devices visible, 1024^3 matmul, sharded matmul, psum.
+- Multi-node (2×12 tiles) is still broken: `psum` over the `nodes` axis returns garbage on both
+  ranks, rank 1 completes and exits while rank 0 hangs until `mpiexec --timeout` kills it.
+  Same failure on 2025.3.1 wheel and 2026.1.0 source build.
+- `mpi4py` allreduce across the same 2 nodes returns correct results -> fabric (HSN/cxi) is fine.
+- `CCL_LOG_LEVEL=debug` + `CCL_ATL_TRANSPORT=ofi` produced **no oneCCL log output at all** —
+  the plugin never emits CCL diagnostics at that level, so logging gives nothing.
+- Live 2026.1.0 check correctly reports 0 XPU devices on a login node; not usable as a check.
+- frameworks/2026.1.0 (torch 2.13 XPU) has no JAX and no wheels; no JAX anywhere on Aurora yet.
+- Next candidates: `CCL_PROCESS_LAUNCHER=pmix` (unset on Sunspot by default; Aurora frameworks
+  module sets it), `FI_PROVIDER=cxi` (current `cxi,tcp;ofi_rxm`), verify plugin CCL clique bootstrap
+  (NCCL-compat `ncclCommInitRankConfig` path) and whether it needs PMI/PMIx from PALS.
+
+## Control runs (2026-12-10, follow-up)
+
+| Test | Result |
+|---|---|
+| 2-node `mpi4py` Allreduce (Cray MPICH/PALS, hsn0) | ✅ `[3,3,3,3]` — fabric/MPI is healthy |
+| 2-node torch XCCL (`frameworks/2026.1.0`, torch 2.13.0a0) allreduce on 1 tile/rank | ✅ `[3,3,3,3]` — oneCCL works across nodes |
+| JAX 2-node, 2026.1.0 source-built plugin | ❌ cross-node psum garbage (`8.0` instead of `3.0`), node 0 hangs until mpiexec timeout (jobs 12487281/83/87/93/233/247/326/327/328/336) |
+| JAX 2-node with `CCL_PROCESS_LAUNCHER=pmix` | ❌ same failure |
+| JAX 2-node with `XLA_FLAGS=--xla_gpu_enable_nccl_clique_optimization=false --xla_gpu_nccl_termination_timeout_seconds=30` | ❌ same failure |
+| XPU visibility on login node (torch 2.13, `is_available()`) | `False`, 0 devices (expected — needs compute node) |
+| frameworks/2026.1.0 contains JAX? | No — no jax/jaxlib wheels anywhere in the image (conda-meta checked) |
+
+Key conclusion: the fabric, oneCCL, and Cray MPI all work cross-node on Sunspot.
+The failure is specific to the `intel-extension-for-openxla` PJRT plugin's collective
+path. Fabric-side fixes (FI_PROVIDER, CCL transport, PMI selection) are not the lever.
+Remaining suspects: the plugin was built/tested against its pinned XLA (Nov 2024) with a
+specific oneCCL ABI; the 2026.1 CCL header/ABI drift would still load but could silently
+mis-handle the "clique" path. `LD_DEBUG=libs` (logs in `~/jax-itex/lddebug-*.log`) shows
+`libccl.so.1` and `libccl.so.2` both loaded from `/opt/aurora/26.181.0/oneapi/ccl/latest/lib`
+and `pjrt_plugin_xpu.so` loaded normally, so it is not a missing-library problem.
+
+Next step if pursued: build a oneCCL smoke test against the *exact* headers used for the
+plugin build (`third_party` pinned versions) and compare against system oneCCL, or file an
+Intel issue with these repro jobs (archived repo, so upstream fix unlikely; use support ticket).

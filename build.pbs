@@ -1,0 +1,21 @@
+#!/bin/bash -l
+#PBS -N jax-itex-build
+#PBS -q workq
+#PBS -A datascience
+#PBS -l select=1
+#PBS -l walltime=06:00:00
+#PBS -l filesystems=home:tegu
+#PBS -j oe
+cd /home/foremans/jax-itex/openxla-src
+module load oneapi/release/2026.1.0
+export LD_LIBRARY_PATH=/opt/aurora/26.181.0/oneapi/ccl/latest/lib:$LD_LIBRARY_PATH
+export PATH=/home/foremans/bin:$PATH
+export USE_BAZEL_VERSION=6.5.0
+export HERMETIC_PYTHON_VERSION=3.12
+export CC=icx CXX=icpx
+echo "node: $(hostname)"
+nproc
+echo "python: $(which python) $(python --version)"
+/home/foremans/bin/bazelisk build --repo_env=HERMETIC_PYTHON_VERSION=3.12 //xla/tools/pip_package:build_pip_package > /home/foremans/jax-itex/build-$PBS_JOBID.log 2>&1
+echo "EXIT=$?"
+tail -50 /home/foremans/jax-itex/build-$PBS_JOBID.log
