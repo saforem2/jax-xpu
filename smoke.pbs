@@ -1,0 +1,15 @@
+#!/bin/bash -l
+#PBS -N jax-itex-smoke
+#PBS -q workq
+#PBS -A datascience
+#PBS -l select=1
+#PBS -l walltime=00:15:00
+#PBS -l filesystems=home:tegu
+#PBS -j oe
+cd /home/foremans/jax-itex
+module load oneapi/release/2025.3.1
+export LD_LIBRARY_PATH=/opt/aurora/26.26.0/oneapi/ccl/latest/lib:$LD_LIBRARY_PATH
+export ZE_FLAT_DEVICE_HIERARCHY=FLAT
+echo "host: $(hostname)"
+/home/foremans/jax-itex/bin/python smoke.py
+echo "EXIT=$?"
