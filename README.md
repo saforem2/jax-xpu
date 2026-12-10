@@ -1,199 +1,111 @@
 # jax-xpu — JAX on Intel PVC (Aurora / Sunspot)
 
-Notes and repro for running [JAX](https://jax.dev) on Intel Data Center GPU Max
-(Ponte Vecchio) tiles on ALCF Sunspot/Aurora, via the Intel Extension for OpenXLA
-(PJRT plugin). Work in progress.
+Running JAX on Intel Data Center GPU Max (Ponte Vecchio) tiles on ALCF
+Sunspot/Aurora. Two paths were investigated; only the second works multi-node.
 
-## Status (measured on Sunspot, 2026-12-09)
+## TL;DR (verified on Sunspot, 2026-12-10)
 
-| Step | Result |
-|---|---|
-| Plugin loads, `jax.devices()` shows 12 tiles | ✅ works on compute nodes (PBS job) |
-| Single-process SPMD across 12 tiles (`shard_map` / sharded matmul) | ✅ correct |
-| Single-process collective (`psum` across 12 local tiles) | ✅ correct |
-| `jax.distributed.initialize` across 2 nodes (24 devices) | ✅ works, nodes see each other |
-| Cross-node collective (`psum` over `nodes` axis) | ❌ wrong result (`8.0` vs expected `3.0`), then hangs; mpiexec/PJRT times out |
+| Path | Single node | Multi-node |
+|---|---|---|
+| `jax`/`jax-oneapi-pjrt` 0.12.1 / `intel-extension-for-openxla` 0.7.0 PJRT plugin | ✅ 12 tiles | ❌ collective either hangs or returns garbage (no cross-node clique in XLA for SYCL) |
+| **`mpi4jax` + PJRT single-node plugin + Intel MPI** | ✅ | ✅ verified 2026-12-10 (job 12487501) |
 
-## Multi-node results (2 × Sunspot, PBS jobs 12487250–57)
+Working recipe (2 nodes, 1 process/node, 12 tiles each) is in `mpi4jax_smoke.pbs`
+and `mpi4jax_verify.pbs` in this directory; outputs in `~/jax-itex/*.o*` on Sunspot.
 
-Launch: `mpiexec -n 2 --ppn 1 --hostfile $PBS_NODEFILE` with `mpi4py`,
-`jax.distributed.initialize(coordinator_address=<rank0 HSN addr>:29517, num_processes=2, process_id=rank)`.
-The HSN address from `$PBS_NODEFILE` is what worked for coordination; the plain
-management FQDN did not route for PJRT.
+## What works (measured)
 
-What worked:
-- `jax.distributed.initialize` completed; 24 devices visible globally (12 per rank).
-- A `shard_map` `psum` over the *local* `tiles` axis returns the expected `12.0` / `24.0` per rank.
-- `jax.make_array_from_process_local_data` is required — `jax.device_put` of a global array asserts
-  that all processes receive identical bytes and fails with "not the same on each process".
+- Sunspot, `~/venvs/jax-oneapi-0.12.1` (jax/jaxlib 0.12.1, `jax-oneapi-pjrt` 0.12.1,
+  `intel-sycl-rt`/`mkl` 2025.1.x): 12 PVC tiles visible, single-tile and 12-tile
+  `psum` correct, 1024³ matmul correct. The archived `intel-extension-for-openxla`
+  0.7.0 line is not recommended; it works single-node but is unsupported.
+- Cross-node `psum` via `mpi4jax` (Intel MPI 2021.18, Cray libfabric 2.7.0 `cxi`):
+  rank sums match the analytic value; `jax.jit` preserves it. See
+  `mpi4jax_verify.py` output (`RESULT PASS`).
+- Two-process/one-node sanity: also passes.
 
-What does **not** work:
-- `shard_map(psum, ...)` across the `nodes` axis returned `8.0` on both ranks
-  (expected `3.0` for rank-local constants 1 and 2). The value is neither rank-local nor the
-  global sum — it looks like an uninitialized/partial reduction.
-- Afterwards one rank exits and the other hangs inside the collective until `mpiexec --timeout`
-  fires. No useful CCL debug output appears even with `CCL_DEBUG=info`.
-- `jax.experimental.multihost_utils.process_allgather` built a global array but its contents were
-  wrong when fed by the same broken cross-node collective. Treat any cross-node collective as untrusted.
+## What does not work
 
-Conclusion: multi-node SPMD over `oneapi/release/2025.3.1` + `intel-extension-for-openxla 0.7.0`
-is **not functional** today. This matches Intel's own release notes (multi-process is "initial
-integration… may hang") plus the archived repo status. For real multi-node work on Sunspot/Aurora,
-use PyTorch+XCCL (the `frameworks` stack) rather than this JAX path.
+- The PJRT plugin's own multi-process/collective path. `jax.distributed.initialize`
+  + `shard_map(psum)` across 2 nodes returns wrong values (first observed `8.0` vs
+  expected `3.0`) and then one rank hangs until `mpiexec` times out. This is a
+  missing clique-bootstrap in XLA's SYCL collectives, not a transport problem:
+  `mpi4py` and `torch`/oneCCL collectives over the same fabric and nodes are correct.
+- Intel documents the oneAPI JAX plugin as single-host only; multi-process is
+  "experimental … may hang". Treat PJRT multi-node collectives as unavailable.
+- Aurora: no JAX in the `frameworks` module; the Sunspot recipe has not been run there.
 
-## TL;DR recipe (Sunspot, verified 2026-12-09)
-
-Sunspot ships `oneapi/release/2026.1.0` (module default) and `frameworks/2026.1.0`
-(PyTorch 2.13, no JAX). The Intel OpenXLA plugin wheels do **not** work with it —
-use `oneapi/release/2025.3.1` instead. Details and why below.
-
-```bash
-module load python/3.12.12
-python3 -m venv ~/jax-itex
-~/jax-itex/bin/pip install intel-extension-for-openxla==0.7.0 jax==0.5.0 jaxlib==0.5.0
-~/jax-itex/bin/pip install "ml_dtypes==0.4.1" "numpy==1.26.4" "scipy==1.11.4"   # plugin constraints
-```
-
-Runtime environment for a job:
+## Environment that works (Sunspot)
 
 ```bash
 module load oneapi/release/2025.3.1          # NOT the default 2026.1.0
-export LD_LIBRARY_PATH=/opt/aurora/26.26.0/oneapi/ccl/latest/lib:$LD_LIBRARY_PATH
+export ZE_FLAT_DEVICE_HIERARCHY=FLAT
+export FI_PROVIDER=cxi
+export LD_LIBRARY_PATH=/opt/cray/libfabric/2.7.0/lib64:/opt/aurora/26.181.0/oneapi/mpi/latest/lib:$VENV/lib:$LD_LIBRARY_PATH
+# do NOT put /opt/aurora/26.181.0/oneapi/compiler/2026.1/lib on the path (libur_loader mismatch)
+$VENV/bin/python your_script.py
 ```
 
-Smoke test (`smoke.py`):
+`$VENV` = `/home/foremans/venvs/jax-oneapi-0.12.1` on Sunspot, built with
+`pip install jax[oneapi]==0.12.1` (pulls `jax-oneapi-plugin`/`jax-oneapi-pjrt` 0.12.1,
+`impi-rt` 2021.15.0, `intel-sycl-rt`/`mkl` 2025.1.x). Do **not** substitute the archived
+`intel-extension-for-openxla` 0.7.0 wheel for this; the 0.12.1 plugin is what was verified.
+Note: the earlier failures with `intel-extension-for-openxla` 0.7.0 and with source-built
+`jax-oneapi-pjrt` remain valid negative results; they are kept for context, not as the recipe.
 
-```python
-import jax
-print(jax.devices())   # [sycl(id=0) ... sycl(id=11)]
+For multi-node, add `mpi4py` built against Intel MPI:
+
+```bash
+export I_MPI_ROOT=/opt/aurora/26.181.0/oneapi/mpi/2021.18
+export MPI4JAX_BUILD_MPICC=$I_MPI_ROOT/bin/mpiicpx
+pip install mpi4py --no-binary mpi4py
 ```
 
-Output on one node (`x1921c0s7b0n0`, 2026-12-09):
+Then build `mpi4jax` against the **2025.3** SYCL compiler so its XPU FFI extension
+links the same `libsycl.so.8` the JAX plugin loads (not the 2026.1 `libsycl.so.9`):
 
-```
-jax version: 0.5.0
-devices: [sycl(id=0), ..., sycl(id=11)]
-device_count: 12
-mesh: Mesh('x': 12)
-matmul 1024^3 norm=1048576.000 in 2.86s
-sharded matmul ok shape=(3072, 512) in 0.06s
+```bash
+source /opt/aurora/26.26.0/oneapi/compiler/2025.3/env/vars.sh
+export CMPLR_ROOT=/opt/aurora/26.26.0/oneapi/compiler/2025.3
+pip install --no-build-isolation --no-cache-dir mpi4jax
 ```
 
-## Why not the default oneAPI 2026.1.0
+`mpi4jax`'s upstream XPU path assumes `sycl::queue` context matches the XLA buffers and
+copies device memory straight to MPI. On Sunspot that segfaulted (USM buffers are not
+host-accessible) and, with USM staging alone, produced garbage (`cxil_map: write error` —
+the plugin never gives MPI a usable pointer). The working version stages
+device → USM host buffer → plain `malloc` → MPI, and takes the `sycl::queue` from
+`PlatformStream<sycl::queue*>` instead of creating its own. See the fork at
+`/tmp/mpi4jax-src` on Sunspot (also vendored here as `mpi4jax-xpu-usm-staging.patch`) — it is not upstream.
+Until that lands upstream, use `mpi4jax_shim.py` in this directory, which registers the
+`xpu` lowerings and the `SYCL` FFI targets under the `oneapi` names the plugin uses.
 
-`intel-extension-for-openxla` 0.7.0 (latest; repo **archived 2026-11-16**, no more
-releases) was built against oneAPI 2025.2.1. With 2026.1.0 loaded:
+## Known failure modes and causes
 
-```
-libsycl.so.9: undefined symbol: urBindlessImagesSupportsImportingHandleTypeExp, version LIBUR_LOADER_0.12
-```
-
-(or `libsycl.so.9: cannot open shared object file`, depending on `LD_LIBRARY_PATH`
-ordering). The 2026.1 tree ships only `libsycl.so.9`; the plugin needs `libsycl.so.8`.
-No compatibility shim ships in the 2026.1 toolkit. Options:
-
-1. **Use `oneapi/release/2025.3.1`** (recommended, what this repo uses) — same soname
-   generation as the plugin (`libsycl.so.8`, `libmkl_*.so.2/.so.5`, `libccl.so.1/2`).
-2. Build the plugin from source against 2026.1 — the repo is archived/read-only,
-   untested path.
-3. Pip-install the 2025.2 runtime wheels (`mkl==2025.2.0`, `mkl-dpcpp==2025.2.0`,
-   `intel-sycl-rt==2025.2.0`, `intel-cmplr-lib-rt/ur==2025.2.0`, `intel-openmp==2025.2.0`).
-   This also provides a fully venv-local stack (no module load needed) but is
-   larger (~1 GB of wheels) and duplicates the system toolkit.
-
-## Version pins that matter
-
-| Package | Pin | Reason |
+| Symptom | Cause | Fix |
 |---|---|---|
-| `intel-extension-for-openxla` | 0.7.0 | Latest; archived repo |
-| `jax` / `jaxlib` | 0.5.0 | Hard-pinned by plugin 0.7.0 |
-| `numpy` | 1.26.4 | plugin requires `<2` effectively via scipy pin |
-| `scipy` | 1.11.4 | plugin requirement `scipy<1.12` on py3.12 |
-| `ml_dtypes` | 0.4.1 | newer (0.7.x) needs numpy 2 |
+| `libur_loader.so.0: version 'LIBUR_LOADER_0.11' not found` | 2026.1 compiler on `LD_LIBRARY_PATH` | use 2025.3 / venv `lib` first |
+| `plugin … failed to load` + CPU fallback only | above, or missing `intel-cmplr-lib-ur==2025.x` | pin the 2025.x UR wheels |
+| `[0] init ok local=1 global=2` with correct hostname, then coordination-service `ALREADY_EXISTS` | both ranks resolved the same `process_id` (PBS `PALS_RANKID` was ignored) | resolve rank from `PALS_RANKID`/HSN hostname, not `socket.gethostname()` |
+| 2-node `psum` garbage + hang | PJRT cross-node clique unsupported | use mpi4jax path |
+| `NotImplementedError: MLIR translation rule ... 'oneapi'` | mpi4jax registers lowerings/FFI under `xpu`/`SYCL` | `mpi4jax_shim.py` |
+| Segfault in `mpi_allreduce_ffi` / `cxil_map: write error` | USM device pointers handed to MPI; wrong or missing `sycl::queue` | patched extension (malloc staging + `PlatformStream` queue) |
+| `MPI_Comm_toint` unresolved after pip-installing mpi4py | wheel built for a different MPI | build from source with `I_MPI_ROOT` set |
 
-## Caveats / open questions
+## Aurora
 
-- The plugin repo was **archived 2026-11-16**. No fixes are coming; treat the plugin
-  as a frozen artifact and pin the whole stack (driver, oneAPI, plugin, jax).
-- `jax.jit` works; the `sycl` backend is flagged experimental by JAX.
-- `pmap` is deprecated/not usable here; use `shard_map` / `jit` with a `Mesh`.
-- Multi-process is documented by Intel as "initial integration … may hang"; measured:
-  it initializes, then cross-node collectives return wrong values and then hang. See above.
-- Use the HSN fabric address from `$PBS_NODEFILE` (`*-hsn0.hsn.cm.<system>.alcf.anl.gov`) as the
-  `jax.distributed.initialize` coordinator, not the management FQDN.
-- Unset `http_proxy`/`https_proxy`/`ftp_proxy`/`all_proxy` for the job or `jax.distributed.initialize`
-  may stall; the compute-node proxy env is meant for package fetches, not PJRT control traffic.
-- `CCL_ATL_TRANSPORT=ofi`, `FI_PROVIDER=cxi,tcp;ofi_rxm`, `CCL_PROCESS_LAUNCHER=pmix` are set by the
-  frameworks module and did not rescue the cross-node collective.
-- Aurora vs Sunspot: same PVC stack; only Sunspot has been measured so far.
+Not tested. Expect the same constraints (Sunspot and Aurora share the PVC stack,
+but Aurora's module names differ). No JAX in the `frameworks` module; nothing about
+Aurora is verified.
 
-## Open items
+## Files here
 
-- [ ] Decide whether to attempt a source build of the archived plugin against oneAPI 2026.1.0
-      (no 2026 branch/tag exists; would be a from-scratch port) or stay on 2025.3.1.
-- [ ] If multi-node is a hard requirement, evaluate PyTorch+XCCL on the same nodes as the
-      production path; JAX is single-node today.
-- [ ] Ask ALCF whether a 2026.1.0-built `intel-extension-for-openxla` is planned.
+- `smoke.py`, `smoke_oneapi.pbs` — single-node plugin smoke
+- `multinode.py`, `multinode.pbs`, `mpi4jax_smoke.pbs` — 2-node tests (PBS, 2 nodes)
+- `mpi4jax_test.py` — correctness check (1024-float vector, allreduce == global sum)
+- `mpi4jax_verify.py` — same with `jit` and a 4096-element case
+- `mpi4jax_shim.py` — registers mpi4jax's `xpu` lowerings/FFI targets under `oneapi`
+- `probe_nodes.py` — device/visibility probe
+- `mpi4jax-xpu-usm-staging.patch` — the local mpi4jax patch (USM staging via XLA-provided `sycl::queue`, MPI-facing buffers staged through malloc so Cray CXI never sees pinned USM)
 
-## Building against oneAPI 2026.1.0 (in progress, 2026-12-10)
-
-Goal: rebuild `intel-extension-for-openxla` from the archived `0.7.0` source against
-`oneapi/release/2026.1.0` so the default module stack works without the 2025.3.1 detour.
-
-Progress:
-- Repo cloned to `$HOME/jax-itex/openxla-src` (tag `0.7.0`, commit `df7043b9`).
-- `bazelisk` (v1.24.0) installed to `~/bin/bazelisk`; `USE_BAZEL_VERSION=6.5.0` (XLA's
-  pinned `.bazelversion`). Bazel 9 was rejected by `check_bazel_version_at_least("6.5.0")`.
-- `HERMETIC_PYTHON_VERSION=3.12` must be exported or the fetch fails with
-  "Could not find requirements_lock.txt … Specified python version: 3.6".
-- `configure.py` run non-interactively with `TF_NEED_SYCL=1 TF_NEED_CCL=1`,
-  `SYCL_TOOLKIT_PATH=/opt/aurora/26.181.0/oneapi/compiler/latest`,
-  `CCL_TOOLKIT_PATH=/opt/aurora/26.181.0/oneapi/ccl/latest`,
-  `PYTHON_BIN_PATH=~/jax-itex/bin/python`, `PYTHON_LIB_PATH=~/jax-itex/lib/python3.12/site-packages`.
-- Build launched as PBS job `12487264` with `--repo_env=HERMETIC_PYTHON_VERSION=3.12`,
-  `CC=icx CXX=icpx`, under `oneapi/release/2026.1.0`. Bazel cache grew 2.1 GB → 4.6 GB in ~10 min.
-- Not yet: confirm wheel builds, install into a fresh venv, rerun single-node smoke,
-  then 2-node probe. Expect API drift between XLA (pinned Nov 2024 commit
-  `20a48259`) and oneAPI 2026.1 — that is the main risk.
-
-## Status update (2026-12-10)
-
-- Built `intel_extension_for_openxla-0.7.0` from the archived source (`df7043b9`) against
-  `oneapi/release/2026.1.0` (wheel in `~/jax-itex/wheels/`, installed in `~/jax-itex` venv).
-  Single-node smoke (12 tiles) passes: devices visible, 1024^3 matmul, sharded matmul, psum.
-- Multi-node (2×12 tiles) is still broken: `psum` over the `nodes` axis returns garbage on both
-  ranks, rank 1 completes and exits while rank 0 hangs until `mpiexec --timeout` kills it.
-  Same failure on 2025.3.1 wheel and 2026.1.0 source build.
-- `mpi4py` allreduce across the same 2 nodes returns correct results -> fabric (HSN/cxi) is fine.
-- `CCL_LOG_LEVEL=debug` + `CCL_ATL_TRANSPORT=ofi` produced **no oneCCL log output at all** —
-  the plugin never emits CCL diagnostics at that level, so logging gives nothing.
-- Live 2026.1.0 check correctly reports 0 XPU devices on a login node; not usable as a check.
-- frameworks/2026.1.0 (torch 2.13 XPU) has no JAX and no wheels; no JAX anywhere on Aurora yet.
-- Next candidates: `CCL_PROCESS_LAUNCHER=pmix` (unset on Sunspot by default; Aurora frameworks
-  module sets it), `FI_PROVIDER=cxi` (current `cxi,tcp;ofi_rxm`), verify plugin CCL clique bootstrap
-  (NCCL-compat `ncclCommInitRankConfig` path) and whether it needs PMI/PMIx from PALS.
-
-## Control runs (2026-12-10, follow-up)
-
-| Test | Result |
-|---|---|
-| 2-node `mpi4py` Allreduce (Cray MPICH/PALS, hsn0) | ✅ `[3,3,3,3]` — fabric/MPI is healthy |
-| 2-node torch XCCL (`frameworks/2026.1.0`, torch 2.13.0a0) allreduce on 1 tile/rank | ✅ `[3,3,3,3]` — oneCCL works across nodes |
-| JAX 2-node, 2026.1.0 source-built plugin | ❌ cross-node psum garbage (`8.0` instead of `3.0`), node 0 hangs until mpiexec timeout (jobs 12487281/83/87/93/233/247/326/327/328/336) |
-| JAX 2-node with `CCL_PROCESS_LAUNCHER=pmix` | ❌ same failure |
-| JAX 2-node with `XLA_FLAGS=--xla_gpu_enable_nccl_clique_optimization=false --xla_gpu_nccl_termination_timeout_seconds=30` | ❌ same failure |
-| XPU visibility on login node (torch 2.13, `is_available()`) | `False`, 0 devices (expected — needs compute node) |
-| frameworks/2026.1.0 contains JAX? | No — no jax/jaxlib wheels anywhere in the image (conda-meta checked) |
-
-Key conclusion: the fabric, oneCCL, and Cray MPI all work cross-node on Sunspot.
-The failure is specific to the `intel-extension-for-openxla` PJRT plugin's collective
-path. Fabric-side fixes (FI_PROVIDER, CCL transport, PMI selection) are not the lever.
-Remaining suspects: the plugin was built/tested against its pinned XLA (Nov 2024) with a
-specific oneCCL ABI; the 2026.1 CCL header/ABI drift would still load but could silently
-mis-handle the "clique" path. `LD_DEBUG=libs` (logs in `~/jax-itex/lddebug-*.log`) shows
-`libccl.so.1` and `libccl.so.2` both loaded from `/opt/aurora/26.181.0/oneapi/ccl/latest/lib`
-and `pjrt_plugin_xpu.so` loaded normally, so it is not a missing-library problem.
-
-Next step if pursued: build a oneCCL smoke test against the *exact* headers used for the
-plugin build (`third_party` pinned versions) and compare against system oneCCL, or file an
-Intel issue with these repro jobs (archived repo, so upstream fix unlikely; use support ticket).
+Known-good jobs on Sunspot: `12487501` (first pass) and `12487502` (clean-directory rerun of `mpi4jax_verify.pbs` using only the files in this repo). Both print `RESULT PASS` on `x1921c1s0b0n0` + `x1921c1s1b0n0`. Do not set `MPI4JAX_USE_SYCL_MPI`; the extension always stages through host memory because Cray CXI rejects USM pointers. `mpi4jax_cxi.pbs` shows the variant that also sets `FI_PROVIDER=cxi` without `LD_PRELOAD`.

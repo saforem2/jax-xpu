@@ -1,0 +1,18 @@
+#!/bin/bash -l
+#PBS -N jax-mpi4jax
+#PBS -q workq
+#PBS -A datascience
+#PBS -l select=2
+#PBS -l walltime=00:15:00
+#PBS -l filesystems=home:tegu
+#PBS -j oe
+# Reference 2-node XPU job: minimal env. No LD_PRELOAD, no MPI4JAX_USE_SYCL_MPI.
+cd /home/foremans/jax-itex
+unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY ftp_proxy all_proxy ALL_PROXY
+export ZE_FLAT_DEVICE_HIERARCHY=FLAT
+V=/home/foremans/venvs/jax-oneapi-0.12.1
+export FI_PROVIDER=cxi
+export LD_LIBRARY_PATH=/opt/cray/libfabric/2.7.0/lib64:/opt/aurora/26.181.0/oneapi/mpi/latest/lib:$V/lib
+mapfile -t NODES < "$PBS_NODEFILE"
+/opt/aurora/26.181.0/oneapi/mpi/latest/bin/mpiexec -n 2 -ppn 1 -hosts "${NODES[0]},${NODES[1]}" $V/bin/python -u mpi4jax_test.py
+echo "EXIT=$?"

@@ -1,0 +1,14 @@
+#!/bin/bash -l
+#PBS -N jax-oneapi-smoke
+#PBS -q workq
+#PBS -A datascience
+#PBS -l select=1
+#PBS -l walltime=00:15:00
+#PBS -l filesystems=home:tegu
+#PBS -j oe
+set -x
+cd /home/foremans/jax-itex
+unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY ftp_proxy all_proxy ALL_PROXY
+export ZE_FLAT_DEVICE_HIERARCHY=FLAT
+/home/foremans/venvs/jax-oneapi-0.12.1/bin/python -u smoke_oneapi.py
+echo "EXIT=$?"
