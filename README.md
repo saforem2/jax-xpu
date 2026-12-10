@@ -134,3 +134,24 @@ No compatibility shim ships in the 2026.1 toolkit. Options:
 - [ ] If multi-node is a hard requirement, evaluate PyTorch+XCCL on the same nodes as the
       production path; JAX is single-node today.
 - [ ] Ask ALCF whether a 2026.1.0-built `intel-extension-for-openxla` is planned.
+
+## Building against oneAPI 2026.1.0 (in progress, 2026-12-10)
+
+Goal: rebuild `intel-extension-for-openxla` from the archived `0.7.0` source against
+`oneapi/release/2026.1.0` so the default module stack works without the 2025.3.1 detour.
+
+Progress:
+- Repo cloned to `$HOME/jax-itex/openxla-src` (tag `0.7.0`, commit `df7043b9`).
+- `bazelisk` (v1.24.0) installed to `~/bin/bazelisk`; `USE_BAZEL_VERSION=6.5.0` (XLA's
+  pinned `.bazelversion`). Bazel 9 was rejected by `check_bazel_version_at_least("6.5.0")`.
+- `HERMETIC_PYTHON_VERSION=3.12` must be exported or the fetch fails with
+  "Could not find requirements_lock.txt … Specified python version: 3.6".
+- `configure.py` run non-interactively with `TF_NEED_SYCL=1 TF_NEED_CCL=1`,
+  `SYCL_TOOLKIT_PATH=/opt/aurora/26.181.0/oneapi/compiler/latest`,
+  `CCL_TOOLKIT_PATH=/opt/aurora/26.181.0/oneapi/ccl/latest`,
+  `PYTHON_BIN_PATH=~/jax-itex/bin/python`, `PYTHON_LIB_PATH=~/jax-itex/lib/python3.12/site-packages`.
+- Build launched as PBS job `12487264` with `--repo_env=HERMETIC_PYTHON_VERSION=3.12`,
+  `CC=icx CXX=icpx`, under `oneapi/release/2026.1.0`. Bazel cache grew 2.1 GB → 4.6 GB in ~10 min.
+- Not yet: confirm wheel builds, install into a fresh venv, rerun single-node smoke,
+  then 2-node probe. Expect API drift between XLA (pinned Nov 2024 commit
+  `20a48259`) and oneAPI 2026.1 — that is the main risk.
