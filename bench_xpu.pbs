@@ -1,0 +1,36 @@
+#!/bin/bash -l
+#PBS -N jax-mpi4jax-bench
+#PBS -q workq
+#PBS -A datascience
+#PBS -l select=2
+#PBS -l walltime=00:20:00
+#PBS -l filesystems=home:tegu
+#PBS -j oe
+cd /home/foremans/jax-itex
+unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY ftp_proxy all_proxy ALL_PROXY
+# Best-effort: PyTorch with XPU support (if this module exists on the system).
+module load frameworks/2026.1.0 2>/dev/null || echo "frameworks module not available (ok)"
+export ZE_FLAT_DEVICE_HIERARCHY=FLAT
+V=/home/foremans/venvs/jax-oneapi-0.12.1
+export FI_PROVIDER=cxi
+export LD_LIBRARY_PATH=/opt/cray/libfabric/2.7.0/lib64:/opt/aurora/26.181.0/oneapi/mpi/latest/lib:$V/lib
+mapfile -t NODES < "$PBS_NODEFILE"
+
+# Per-node identity for torchrun-style env:// init: RANK = index of this host in PBS_NODEFILE
+HOST=$(hostname)
+export WORLD_SIZE=${#NODES[@]}
+export RANK=0
+export LOCAL_RANK=0
+for i in "${!NODES[@]}"; do
+  node=${NODES[$i]}
+  if [[ "$HOST" == "$node" || "$HOST" == "$node".* || "$node" == "$HOST".* ]]; then
+    export RANK=$i
+    break
+  fi
+done
+export MASTER_ADDR="${NODES[0]}"
+export MASTER_PORT=29500
+echo "host=$HOST RANK=$RANK WORLD_SIZE=$WORLD_SIZE MASTER_ADDR=$MASTER_ADDR"
+
+/opt/aurora/26.181.0/oneapi/mpi/latest/bin/mpiexec -n 2 -ppn 1 -hosts "${NODES[0]},${NODES[1]}" $V/bin/python -u bench_xpu.py --framework both
+echo "EXIT=$?"
