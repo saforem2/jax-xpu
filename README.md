@@ -121,21 +121,38 @@ job 12487568 on Sunspot (`x1922c1s0b0n0`, `x1922c1s1b0n0`). Torch side = `framew
 (`torch 2.13.0a0+gitcf30153`, `xpu`, 12 devices, backend `xccl`, launched via `pbsdsh` because
 Intel MPI's PMI is rejected by the frameworks MPICH stack).
 
-| collective | bytes | torch mean (ms) | torch algbw (GB/s) | jax/mpi4jax mean (ms) | jax algbw (GB/s) |
+| collective | bytes | torch mean ms | torch GB/s | jax/mpi4jax mean ms | jax GB/s |
 |---|---|---|---|---|---|
-| allreduce | 4096 | 0.153 | 0.027 | 8.019 | 0.001 |
+| allreduce | 4 KiB | 0.153 | 0.027 | 8.019 | 0.001 |
+| allreduce | 64 KiB | 0.143 | 0.459 | 7.799 | 0.008 |
 | allreduce | 1 MiB | 0.376 | 2.792 | 8.384 | 0.125 |
 | allreduce | 16 MiB | 1.528 | 10.983 | 20.038 | 0.837 |
 | allreduce | 64 MiB | 4.369 | 15.360 | 62.720 | 1.070 |
+| allgather | 4 KiB | 0.351 | 0.012 | 7.768 | 0.001 |
+| allgather | 64 KiB | 0.226 | 0.290 | 7.859 | 0.008 |
+| allgather | 1 MiB | 0.240 | 4.362 | 8.714 | 0.120 |
+| allgather | 16 MiB | 1.298 | 12.929 | 29.788 | 0.563 |
 | allgather | 64 MiB | 5.333 | 12.583 | 88.923 | 0.755 |
+| bcast | 4 KiB | 0.140 | 0.029 | 15.418 | 0.000 |
+| bcast | 64 KiB | 0.118 | 0.556 | 16.135 | 0.004 |
+| bcast | 1 MiB | 0.171 | 6.148 | 16.712 | 0.063 |
+| bcast | 16 MiB | 1.427 | 11.757 | 20.320 | 0.826 |
 | bcast | 64 MiB | 5.357 | 12.528 | 49.447 | 1.357 |
+| reduce_scatter | 4 KiB | 0.204 | 0.010 | n/s | n/s |
+| reduce_scatter | 64 KiB | 0.125 | 0.262 | n/s | n/s |
+| reduce_scatter | 1 MiB | 0.315 | 1.667 | n/s | n/s |
+| reduce_scatter | 16 MiB | 0.713 | 11.764 | n/s | n/s |
 | reduce_scatter | 64 MiB | 2.472 | 13.571 | n/s | n/s |
+
+Algorithmic bandwidth (`algbw`) uses the usual ring-collective factor per collective
+(allreduce `2(P-1)/P`, allgather `P-1`, bcast `1`); `reduce_scatter` is absent from the
+local mpi4jax build, so jax numbers for it are `n/s`. Timings are single runs (20 iters,
+5 warmup) on idle nodes — treat as order-of-magnitude, not as a spec.
 
 JAX numbers are **not** comparable in absolute terms yet: every mpi4jax call pays a fixed
 ~8 ms host round-trip (data is staged XPU → USM → malloc → MPI → back), so the jax curve is
-dominated by fixed overhead below ~1 MiB and by PCIe/USM staging above it. Torch goes through
+dominated by fixed overhead below ~1 MiB and by staging cost above it. Torch goes through
 oneCCL/xccl on-device and is one to two orders of magnitude faster at every size.
-`reduce_scatter` is not implemented in the local mpi4jax build.
 
 Takeaway: mpi4jax is correct (see `mpi4jax_verify_all.py`, job 12487552, `RESULT PASS`) but is
 not a performance path for cross-node PVC collectives today. For multi-node training use PyTorch/xFSDP
