@@ -31,8 +31,14 @@ and `mpi4jax_verify.pbs` in this directory; outputs in `~/jax-itex/*.o*` on Suns
   expected `3.0`) and then one rank hangs until `mpiexec` times out. This is a
   missing clique-bootstrap in XLA's SYCL collectives, not a transport problem:
   `mpi4py` and `torch`/oneCCL collectives over the same fabric and nodes are correct.
-- Intel documents the oneAPI JAX plugin as single-host only; multi-process is
-  "experimental … may hang". Treat PJRT multi-node collectives as unavailable.
+- Intel's oneAPI JAX release notes (`oneapi-jax-v0.12.1-alpha`) list cross-host scale-out as an
+  unsupported limitation: collectives spanning more than one process fail with
+  `JaxRuntimeError: INTERNAL: For non-local GPU cliques ... clique id callback must be
+  passed via execution params`. Single-host multi-GPU collectives via
+  `jax.distributed.initialize` are supported; cross-host is not. The symptom we observed
+  (garbage first, then hang until mpiexec timeout) is consistent with that, not a transport bug.
+- Intel Extension for OpenXLA is archived (superseded by `jax[oneapi]`); pin
+  `jax-oneapi-plugin`/`jax-oneapi-pjrt` 0.12.1, not that extension.
 - Aurora: no JAX in the `frameworks` module; the Sunspot recipe has not been run there.
 
 ## Environment that works (Sunspot)
