@@ -1,0 +1,20 @@
+#!/bin/bash -l
+#PBS -N jax-probe-dist
+#PBS -q workq
+#PBS -A datascience
+#PBS -l select=2
+#PBS -l walltime=00:10:00
+#PBS -l filesystems=home:tegu
+#PBS -j oe
+cd /home/foremans/jax-itex
+cp -f /home/foremans/jax-itex/probe_dist.py /home/foremans/jax-itex/probe_dist.py
+unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY ftp_proxy all_proxy ALL_PROXY
+unset HYDRA_BSTRAP_PROXY_ID
+export ZE_FLAT_DEVICE_HIERARCHY=FLAT
+export LD_LIBRARY_PATH=/home/foremans/venvs/jax-oneapi-0.12.1/lib:/opt/aurora/26.181.0/oneapi/ccl/latest/lib:$LD_LIBRARY_PATH
+mapfile -t NODES < "$PBS_NODEFILE"
+export COORD_HOST="${NODES[0]%%.*}"
+export COORD_PORT=29517
+echo "nodes: ${NODES[*]}"
+timeout 240 /opt/aurora/26.181.0/oneapi/mpi/latest/bin/mpiexec -n 2 -ppn 1 -hosts "${NODES[0]},${NODES[1]}" /home/foremans/venvs/jax-oneapi-0.12.1/bin/python -u probe_dist.py
+echo "EXIT=$?"

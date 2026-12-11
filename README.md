@@ -181,3 +181,34 @@ Upstream status (checked 2026-12-11): no multi-node oneCCL support in `openxla/x
 ## Aurora (2026-12-11, blocked)
 
 Not usable as-is. `mpi4jax_verify_all.py` on Aurora (PBS `9191264`, `debug`, account `datascience`) aborted both ranks at startup: `Fatal glibc error: tpp.c:83 (__pthread_tpp_change_priority): assertion failed`. A single-process import (`python -c 'import jax; print(jax.devices())'`, job `9191391`) fails identically, so this is not MPI pinning or mpi4jax: the oneapi PJRT plugin aborts inside glibc 2.38's thread-priority-inheritance assertion on the compute node. `ldd` with the job's `LD_LIBRARY_PATH` resolves every plugin dependency (plugin's `libumf.so.0` from the venv; the 2025.3 `libur_adapter_*` pull `libumf.so.1` from `/opt/aurora/26.26.0/oneapi/umf/1.0/lib`; `libsvml`, `libsycl`, `libur_loader` from 2025.3 compiler), so the cause is runtime behavior, not a missing library. The venv mixes 2025.1.x pip runtimes with 2025.3 system runtimes; rebuilding it pinned to one Aurora oneAPI release (all-2026.1 or all-2025.3) is the next thing to try.
+
+## oneCCL FFI shim — working (Sunspot, 2026-12-11)
+
+`oneccl4jax.{cc,py}` implement option 2 above: XLA FFI handlers calling oneCCL device-side collectives directly on device buffers, registered for the `SYCL` platform with `api_version=1`.
+
+**Plugins/runtimes (all four must match):** jax-oneapi-pjrt/jax 0.12.1 (venv `~/venvs/jax-oneapi-0.12.1`, SYCL 2025.1 ABI) + Intel MPI 2021.18 + oneCCL **2021.15.2** from PyPI (`oneccl==2021.15.2`, extracted to `~/oneccl-2021.15.2`; the system `/opt/aurora/26.26.0/oneapi/ccl` is 2022.x and has the wrong SYCL symbol ABI for the 2025.1 venv; the 2026.1 `ccl/latest` is worse). Build with `build_oneccl4jax.pbs`; the shim is `oneccl-oneccl-2021.15.2` headers + `libccl.so.1` from the wheel.
+
+**Verified:** `oneccl_verify.py` on 2 nodes (jobs 12487654 ff.) — allgather, allreduce, reduce_scatter, broadcast: `max_err=0.0`, `RESULT PASS`, clean exit.
+
+**Benchmarks** (2 nodes, 12 PVC tiles each, f32, job 12487655; mpi4jax baseline 12487656):
+
+| collective | bytes | oneccl4jax ms | torch-ish GB/s | mpi4jax ms |
+|---|---|---|---|---|
+| allreduce | 4 KiB | 0.470 | 0.009 | 7.838 |
+| allreduce | 64 KiB | 0.417 | 0.157 | 7.852 |
+| allreduce | 1 MiB | 0.532 | 1.97 | 8.453 |
+| allreduce | 16 MiB | 2.742 | 6.12 | 19.749 |
+| allreduce | 64 MiB | 12.343 | 5.44 | 61.675 |
+| allgather | 4 KiB | 0.629 | 0.007 | 7.968 |
+| allgather | 64 MiB | 32.726 | 2.05 | 91.474 |
+| reduce_scatter | 64 MiB | 12.627 | 2.66 | n/a |
+| bcast | 64 MiB | 6.003 | 11.18 | 50.721 |
+
+Note allgather is ~3–5× slower than allreduce/red-scatter at large sizes (staging through a private device-USM buffer with a host bounce on both ends — XLA's buffers are not usable as oneCCL inputs directly). All other collectives pass XLA buffers straight to oneCCL.
+
+**Two non-obvious findings, load-bearing:**
+
+1. **XLA's FFI stream cannot be used for oneCCL.** oneCCL reports `zero-size`/`invalid` descriptors or returns rank-1-only payloads/zeros when driven through the XLA-provided `sycl::queue`. The fix: a private `sycl::queue` + `sycl::context` owned by the shim (`private_env()` in `oneccl4jax.cc`), communicator bound to that context. This cost hours to find; do not "simplify" it back.
+2. **`xla_oneapi_plugin` FFI platform name is `SYCL`, api_version 1.** Registering as `oneapi`/api 4 fails with `No FFI handler registered ... for platform SYCL` or `API version 4 is not supported`. `oneccl4jax.py` registers under all plausible spellings; only `SYCL`+v1 is load-bearing.
+
+**Aurora caveat:** all of this is Sunspot-only. Aurora's plugin aborts in glibc `tpp.c:83` before any of this code runs (see above).

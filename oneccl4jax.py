@@ -1,0 +1,73 @@
+"""JAX bindings for the oneccl4jax FFI extension (XLA custom call, api_version=1).
+
+Usage:
+    import oneccl4jax  # registers the FFI targets on import
+    y = oneccl4jax.allreduce(x)   # x: jax array on XPU
+
+MPI-aware collective sizing: launched under mpiexec, the communicator size is
+PMI_SIZE (Intel MPI) / OMPI_COMM_WORLD_SIZE (Open MPI) / WORLD_SIZE, not the
+number of local XPUs that JAX reports.
+"""
+import os
+import pathlib
+import ctypes
+
+import jax
+
+_HERE = pathlib.Path(__file__).resolve().parent
+_CANDIDATES = [_HERE / "_oneccl4jax.so", _HERE / "oneccl4jax.so",
+               pathlib.Path("/home/foremans/jax-itex/_oneccl4jax.so")]
+_LIB = next(p for p in _CANDIDATES if p.exists())
+
+_lib = ctypes.CDLL(str(_LIB), mode=ctypes.RTLD_GLOBAL)
+
+
+def _world_size() -> int:
+    for k in ("PMI_SIZE", "OMPI_COMM_WORLD_SIZE", "MV2_COMM_WORLD_SIZE", "WORLD_SIZE"):
+        v = os.environ.get(k)
+        if v and v.isdigit():
+            return int(v)
+    return 1
+
+
+_WORLD = _world_size()
+
+_TARGETS = ("oneccl_allreduce_f32", "oneccl_allgather_f32",
+            "oneccl_reduce_scatter_f32", "oneccl_broadcast_f32")
+for name in _TARGETS:
+    capsule = jax.ffi.pycapsule(getattr(_lib, name))
+    for platform in ("SYCL", "sycl", "oneapi", "ONEAPI", "xpu", "XPU", "gpu"):
+        try:
+            jax.ffi.register_ffi_target(name, capsule, platform=platform, api_version=1)
+        except Exception as e:
+            print(f"[oneccl4jax] register platform={platform} for {name}: {type(e).__name__}")
+
+
+def world_size() -> int:
+    return _WORLD
+
+
+def _call(name, out_spec, x):
+    return jax.ffi.ffi_call(name, out_spec, has_side_effect=True)(x)
+
+
+def allreduce(x):
+    return _call("oneccl_allreduce_f32", jax.ShapeDtypeStruct(x.shape, x.dtype), x)
+
+
+def allgather(x):
+    n = _WORLD
+    out = jax.ShapeDtypeStruct((x.shape[0] * n,) + x.shape[1:], x.dtype)
+    return _call("oneccl_allgather_f32", out, x)
+
+
+def reduce_scatter(x):
+    n = _WORLD
+    assert x.shape[0] % n == 0, f"reduce_scatter needs dim0 divisible by world size {n}"
+    out = jax.ShapeDtypeStruct((x.shape[0] // n,) + x.shape[1:], x.dtype)
+    return _call("oneccl_reduce_scatter_f32", out, x)
+
+
+def broadcast(x):
+    # root fixed at 0 (single communicator)
+    return _call("oneccl_broadcast_f32", jax.ShapeDtypeStruct(x.shape, x.dtype), x)

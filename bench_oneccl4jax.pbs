@@ -1,0 +1,17 @@
+#!/bin/bash -l
+#PBS -N jax-oneccl4jax-bench
+#PBS -q workq
+#PBS -A datascience
+#PBS -l select=2
+#PBS -l walltime=00:20:00
+#PBS -l filesystems=home:tegu
+#PBS -j oe
+cd /home/foremans/jax-itex
+unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY ftp_proxy all_proxy ALL_PROXY
+unset HYDRA_BSTRAP_PROXY_ID HYDRA_PROXY_RETRY_COUNT
+export ZE_FLAT_DEVICE_HIERARCHY=FLAT
+V=/home/foremans/venvs/jax-oneapi-0.12.1
+export LD_LIBRARY_PATH=/home/foremans/oneccl-2021.15.2:/opt/aurora/26.181.0/oneapi/mpi/latest/lib:/opt/cray/libfabric/2.7.0/lib64:$V/lib:$LD_LIBRARY_PATH
+mapfile -t NODES < "$PBS_NODEFILE"
+timeout 600 /opt/aurora/26.181.0/oneapi/mpi/latest/bin/mpiexec -n 2 -ppn 1 -hosts "${NODES[0]},${NODES[1]}" $V/bin/python -u bench_oneccl4jax.py --impl "${IMPL:-oneccl4jax}"
+echo "EXIT=$?"

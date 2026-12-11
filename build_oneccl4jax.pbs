@@ -1,0 +1,27 @@
+#!/bin/bash -l
+#PBS -N jax-oneccl4jax-build
+#PBS -q workq
+#PBS -A datascience
+#PBS -l select=1
+#PBS -l walltime=00:10:00
+#PBS -l filesystems=home:tegu
+#PBS -j oe
+set -x
+cd /home/foremans/jax-itex
+cp -f /home/foremans/jax-itex/oneccl4jax.cc /home/foremans/jax-itex/oneccl4jax.cc
+V=/home/foremans/venvs/jax-oneapi-0.12.1
+export LD_LIBRARY_PATH=$V/lib:/home/foremans/oneccl-2021.15.2:/opt/aurora/26.26.0/oneapi/compiler/2025.3/lib:/opt/cray/libfabric/2.7.0/lib64:/opt/aurora/26.181.0/oneapi/mpi/latest/lib:$LD_LIBRARY_PATH
+CXX=/opt/aurora/26.26.0/oneapi/compiler/2025.3/bin/icpx
+$CXX -O2 -shared -fPIC -std=c++17 -fsycl \
+  -I/home/foremans/oneccl-2021.15.2/include \
+  -I/opt/aurora/26.26.0/oneapi/compiler/2025.3/include \
+  -I/opt/aurora/26.181.0/oneapi/mpi/latest/include \
+  -I$V/lib/python3.12/site-packages/jaxlib/include \
+  oneccl4jax.cc \
+  -L/home/foremans/oneccl-2021.15.2 -lccl \
+  -L/opt/aurora/26.181.0/oneapi/mpi/latest/lib -lmpi \
+  -Wl,-rpath,/home/foremans/oneccl-2021.15.2 \
+  -Wl,-rpath,/opt/aurora/26.181.0/oneapi/mpi/latest/lib \
+  -o oneccl4jax.so
+echo "BUILD_EXIT=$?"
+ls -la oneccl4jax.so
