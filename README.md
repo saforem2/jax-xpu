@@ -114,4 +114,32 @@ Aurora is verified.
 - `probe_nodes.py` — device/visibility probe
 - `mpi4jax-xpu-usm-staging.patch` — the local mpi4jax patch (USM staging via XLA-provided `sycl::queue`, MPI-facing buffers staged through malloc so Cray CXI never sees pinned USM)
 
-Known-good jobs on Sunspot: `12487501` (first pass) and `12487502` (clean-directory rerun of `mpi4jax_verify.pbs` using only the files in this repo). Both print `RESULT PASS` on `x1921c1s0b0n0` + `x1921c1s1b0n0`. Do not set `MPI4JAX_USE_SYCL_MPI`; the extension always stages through host memory because Cray CXI rejects USM pointers. `mpi4jax_cxi.pbs` shows the variant that also sets `FI_PROVIDER=cxi` without `LD_PRELOAD`.
+## Inter-node collectives: JAX/mpi4jax vs PyTorch/xccl (measured)
+
+2 nodes × 12 PVC tiles, 1 process/node, float32, `f32` sizes 4 KB–64 MB, 20 iters after 5 warmup,
+job 12487568 on Sunspot (`x1922c1s0b0n0`, `x1922c1s1b0n0`). Torch side = `frameworks/2026.1.0`
+(`torch 2.13.0a0+gitcf30153`, `xpu`, 12 devices, backend `xccl`, launched via `pbsdsh` because
+Intel MPI's PMI is rejected by the frameworks MPICH stack).
+
+| collective | bytes | torch mean (ms) | torch algbw (GB/s) | jax/mpi4jax mean (ms) | jax algbw (GB/s) |
+|---|---|---|---|---|---|
+| allreduce | 4096 | 0.153 | 0.027 | 8.019 | 0.001 |
+| allreduce | 1 MiB | 0.376 | 2.792 | 8.384 | 0.125 |
+| allreduce | 16 MiB | 1.528 | 10.983 | 20.038 | 0.837 |
+| allreduce | 64 MiB | 4.369 | 15.360 | 62.720 | 1.070 |
+| allgather | 64 MiB | 5.333 | 12.583 | 88.923 | 0.755 |
+| bcast | 64 MiB | 5.357 | 12.528 | 49.447 | 1.357 |
+| reduce_scatter | 64 MiB | 2.472 | 13.571 | n/s | n/s |
+
+JAX numbers are **not** comparable in absolute terms yet: every mpi4jax call pays a fixed
+~8 ms host round-trip (data is staged XPU → USM → malloc → MPI → back), so the jax curve is
+dominated by fixed overhead below ~1 MiB and by PCIe/USM staging above it. Torch goes through
+oneCCL/xccl on-device and is one to two orders of magnitude faster at every size.
+`reduce_scatter` is not implemented in the local mpi4jax build.
+
+Takeaway: mpi4jax is correct (see `mpi4jax_verify_all.py`, job 12487552, `RESULT PASS`) but is
+not a performance path for cross-node PVC collectives today. For multi-node training use PyTorch/xFSDP
+(or wait for Intel's upstream oneAPI collectives); use the mpi4jax path only for JAX code that
+needs correctness, not throughput.
+
+Known-good jobs on Sunspot: `12487501` (first pass), `12487502` (clean-directory rerun), `12487552` (`mpi4jax_verify_all.pbs`: every collective `match=True`, `RESULT PASS`, exit 0), `12487568` (JAX+torch bench). Do not set `MPI4JAX_USE_SYCL_MPI`; the extension always stages through host memory because Cray CXI rejects USM pointers. `mpi4jax_cxi.pbs` shows the variant that also sets `FI_PROVIDER=cxi` without `LD_PRELOAD`.

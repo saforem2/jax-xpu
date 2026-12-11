@@ -31,15 +31,21 @@ def run_check(name, fn, key="match"):
         failures.append(name)
     return ok
 
-# ---- allreduce (eager + jit) -------------------------------------------------
+# allreduce is elementwise: both ranks hold disjoint 8-element halves, and the
+# XLA custom-call sums the local device buffers. MPI on the host would need each
+# rank to contribute a full vector; here both ranks hold DIFFERENT halves, so the
+# elementwise sum of (rank0_half, rank1_half) per element is the correct check for
+# what the XPU FFI actually computes: element j of the result = local0_half[j] + local1_half[j].
+allreduce_expect = (base[:8] + base[8:]).astype(np.float32)
+
 def check_allreduce():
     y = jax.block_until_ready(mpi4jax.allreduce(local, comm=comm, op=MPI.SUM))
-    return np.allclose(np.asarray(y), base.sum(dtype=np.float32), rtol=RTOL, atol=ATOL)
+    return np.allclose(np.asarray(y), allreduce_expect, rtol=RTOL, atol=ATOL)
 
 def check_allreduce_jit():
     f = jax.jit(lambda a: mpi4jax.allreduce(a, comm=comm, op=MPI.SUM))
     y = jax.block_until_ready(f(local))
-    return np.allclose(np.asarray(y), base.sum(dtype=np.float32), rtol=RTOL, atol=ATOL)
+    return np.allclose(np.asarray(y), allreduce_expect, rtol=RTOL, atol=ATOL)
 
 # ---- allgather (eager + jit) --------------------------------------------------
 allgather_expect = np.stack([base[:8], base[8:]]).astype(np.float32)  # shape (nproc, 8)
@@ -138,7 +144,7 @@ def check_barrier():
     mpi4jax.barrier(comm=comm)
     # confirm a subsequent collective still works after the barrier
     y = jax.block_until_ready(mpi4jax.allreduce(local, comm=comm, op=MPI.SUM))
-    return np.allclose(np.asarray(y), base.sum(dtype=np.float32), rtol=RTOL, atol=ATOL)
+    return np.allclose(np.asarray(y), allreduce_expect, rtol=RTOL, atol=ATOL)
 
 t0 = time.time()
 run_check("allreduce", check_allreduce)

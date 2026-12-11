@@ -137,26 +137,20 @@ def bench_jax(args, rank0_sizes):
         print("BENCH-DONE framework=jax", flush=True)
 
 
-def _mpi_rank_world():
-    """Per-rank (rank, world) via mpi4py if usable, else None."""
-    try:
-        from mpi4py import MPI
-        c = MPI.COMM_WORLD
-        return c.Get_rank(), c.Get_size()
-    except Exception:
-        return None
-
-
 def _torch_rank_world():
-    """Per-rank (rank, world).
+    """Per-rank (rank, world) for the torch path.
 
-    The PBS wrapper exports RANK/WORLD_SIZE on the launcher shell only; under mpiexec every
-    node would inherit the same RANK. Prefer mpi4py (real per-rank identity); fall back to
-    this node's index in $PBS_NODEFILE (hostname compare), then to env.
+    Do NOT import mpi4py here: frameworks ships its own MPICH build and its
+    MPI_Init aborts under Intel MPI's PMI environment. pbsdsh does not forward
+    the parent env, so bench_torch_node.sh exports RANK/WORLD_SIZE per node
+    explicitly; trust those first, then the node's index in PBS_NODEFILE.
     """
-    mw = _mpi_rank_world()
-    if mw is not None:
-        return mw
+    env_rank, env_world = os.environ.get("RANK"), os.environ.get("WORLD_SIZE")
+    if env_rank is not None and env_world is not None:
+        try:
+            return int(env_rank), int(env_world)
+        except ValueError:
+            pass
     nodefile = os.environ.get("PBS_NODEFILE")
     host = socket.gethostname()
     if nodefile and os.path.exists(nodefile):
@@ -165,11 +159,7 @@ def _torch_rank_world():
         for i, n in enumerate(nodes):
             if n == host or n.startswith(host) or host.startswith(n):
                 return i, len(nodes)
-    try:
-        return int(os.environ.get("RANK", "0")), int(os.environ.get("WORLD_SIZE", "1"))
-    except ValueError:
-        return 0, 1
-
+    return 0, 1
 
 def bench_torch(args, rank0_sizes):
     try:
