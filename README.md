@@ -211,4 +211,6 @@ Note allgather is ~3–5× slower than allreduce/red-scatter at large sizes (sta
 1. **XLA's FFI stream cannot be used for oneCCL.** oneCCL reports `zero-size`/`invalid` descriptors or returns rank-1-only payloads/zeros when driven through the XLA-provided `sycl::queue`. The fix: a private `sycl::queue` + `sycl::context` owned by the shim (`private_env()` in `oneccl4jax.cc`), communicator bound to that context. This cost hours to find; do not "simplify" it back.
 2. **`xla_oneapi_plugin` FFI platform name is `SYCL`, api_version 1.** Registering as `oneapi`/api 4 fails with `No FFI handler registered ... for platform SYCL` or `API version 4 is not supported`. `oneccl4jax.py` registers under all plausible spellings; only `SYCL`+v1 is load-bearing.
 
+**I_MPI_OFFLOAD probe (job 12487658/12487659):** with `I_MPI_OFFLOAD=1`, `I_MPI_OFFLOAD_RDMA=1`, `I_MPI_OFFLOAD_CE=1`, mpi4jax reports no MLIR translation rule for `allreduce_mpi`/`allgather_mpi`/`bcast_mpi` on platform `oneapi` — i.e. the SYCL offload path is not wired into mpi4jax on this stack regardless of the env flag. MPI-offloaded XPU collectives are therefore not a usable path today; `oneccl4jax` is the working route.
+
 **Aurora caveat:** all of this is Sunspot-only. Aurora's plugin aborts in glibc `tpp.c:83` before any of this code runs (see above).
