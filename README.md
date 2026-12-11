@@ -160,3 +160,24 @@ not a performance path for cross-node PVC collectives today. For multi-node trai
 needs correctness, not throughput.
 
 Known-good jobs on Sunspot: `12487501` (first pass), `12487502` (clean-directory rerun), `12487552` (`mpi4jax_verify_all.pbs`: every collective `match=True`, `RESULT PASS`, exit 0), `12487568` (JAX+torch bench). Do not set `MPI4JAX_USE_SYCL_MPI`; the extension always stages through host memory because Cray CXI rejects USM pointers. `mpi4jax_cxi.pbs` shows the variant that also sets `FI_PROVIDER=cxi` without `LD_PRELOAD`.
+
+## Why JAX is slow here, and what would fix it (2026-12-11)
+
+The jax-oneapi PJRT plugin (`jax_plugins/xla_oneapi/xla_oneapi_plugin.so`, 0.12.1, 458 MiB, byte-identical to PyPI) already contains XLA's oneCCL collective backend — verified by `strings`/`nm`: `onecclCommInitRankConfig`, `onecclCommInitRank`, `onecclCommSplit`, `onecclAllReduce`, `onecclAllGather`, `onecclAllToAll`, `onecclReduceScatter`, `onecclBroadcast`, `onecclSend`/`onecclRecv`, plus the XLA source path `xla/backends/gpu/collectives/oneccl_collectives.cc` and the exact error string `For non-local GPU cliques (cliques that span multiple processes) clique id callback must be passed via execution params`.
+
+XLA's `collective_cliques.cc` installs a clique-id callback through the PJRT client's `InitializeTopology` (NCCL does this via `NcclIdStore`, publishing through the PJRT KV store). The oneCCL backend in the plugin does not implement `InitializeTopology` — grep for it returns only the generic PJRT symbols. Single-node multi-device works (the clique is "local"); multi-node fails with the error above.
+
+oneCCL itself is present and functional on Sunspot: `/opt/aurora/26.181.0/oneapi/ccl/latest` is oneCCL 2022.1.0 (`include/oneapi/ccl/types.hpp`: `CCL_MAJOR_VERSION 2022`, `CCL_MINOR_VERSION 1`). `libccl.so.2` exports `onecclGetUniqueId`, `onecclCommInitRankConfig`, `onecclCommInitRank`, `onecclCommSplit`, `onecclCommWindowRegister`, and the collective entry points listed above. The missing piece is a clique-id bootstrap from JAX's distributed runtime into `OnecclCollectives`, not a missing oneCCL.
+
+Options, in order of leverage:
+
+1. **Plugin rebuild with `InitializeTopology` wired to the PJRT KV store** (mirrors NCCL's `NcclIdStore`). The real fix; needs a rebuilt `xla_oneapi_plugin.so` and an upstream ask on `openxla/xla` (`oneccl_collectives`); a private fork is the fallback.
+2. **oneCCL FFI shim via `jax.ffi`** calling `oneccl*` directly on device buffers under `jax.shard_map`. No XLA rebuild; ~150–300 lines of C++; needs a one-time clique bootstrap (MPI or KV store). Gives torch/xccl-class throughput for the collectives you wire up; does not give SPMD automation.
+3. **mpi4jax without staging** — untested knob: `I_MPI_OFFLOAD=1` / `I_MPI_OFFLOAD_RDMA=1` with direct USM pointers. Intel MPI's GPU buffer support targets CUDA/ROCm DMabuf; CXI+USM is unverified on PVC.
+4. Do not pursue torch-in-JAX bridging (no supported path).
+
+Upstream status (checked 2026-12-11): no multi-node oneCCL support in `openxla/xla`; PyPI `jax-oneapi-pjrt` latest is 0.12.1 (2026-11-21); mpi4jax still host-stages on XPU. The Intel extension does not document multi-host collectives.
+
+## Aurora (2026-12-11, blocked)
+
+Not usable as-is. `mpi4jax_verify_all.py` on Aurora (PBS `9191264`, `debug`, account `datascience`) aborted both ranks at startup: `Fatal glibc error: tpp.c:83 (__pthread_tpp_change_priority): assertion failed`. A single-process import (`python -c 'import jax; print(jax.devices())'`, job `9191391`) fails identically, so this is not MPI pinning or mpi4jax: the oneapi PJRT plugin aborts inside glibc 2.38's thread-priority-inheritance assertion on the compute node. `ldd` with the job's `LD_LIBRARY_PATH` resolves every plugin dependency (plugin's `libumf.so.0` from the venv; the 2025.3 `libur_adapter_*` pull `libumf.so.1` from `/opt/aurora/26.26.0/oneapi/umf/1.0/lib`; `libsvml`, `libsycl`, `libur_loader` from 2025.3 compiler), so the cause is runtime behavior, not a missing library. The venv mixes 2025.1.x pip runtimes with 2025.3 system runtimes; rebuilding it pinned to one Aurora oneAPI release (all-2026.1 or all-2025.3) is the next thing to try.
