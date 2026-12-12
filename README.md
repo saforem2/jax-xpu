@@ -9,6 +9,7 @@ Sunspot/Aurora. Two paths were investigated; only the second works multi-node.
 |---|---|---|
 | `jax`/`jax-oneapi-pjrt` 0.12.1 / `intel-extension-for-openxla` 0.7.0 PJRT plugin | ✅ 12 tiles | ❌ collective either hangs or returns garbage (no cross-node clique in XLA for SYCL) |
 | **`mpi4jax` + PJRT single-node plugin + Intel MPI** | ✅ | ✅ verified 2026-12-10 (job 12487501) |
+| **`oneccl4jax` (XLA FFI → oneCCL 2021.15.2), `f32`/`f16`/`bf16`** | ✅ | ✅ verified 2026-12-11/12, jobs 12487654 ff., 12487732 |
 
 Working recipe (2 nodes, 1 process/node, 12 tiles each) is in `mpi4jax_smoke.pbs`
 and `mpi4jax_verify.pbs` in this directory; outputs in `~/jax-itex/*.o*` on Sunspot.
@@ -98,11 +99,24 @@ Until that lands upstream, use `mpi4jax_shim.py` in this directory, which regist
 | Segfault in `mpi_allreduce_ffi` / `cxil_map: write error` | USM device pointers handed to MPI; wrong or missing `sycl::queue` | patched extension (malloc staging + `PlatformStream` queue) |
 | `MPI_Comm_toint` unresolved after pip-installing mpi4py | wheel built for a different MPI | build from source with `I_MPI_ROOT` set |
 
-## Aurora
+## Aurora (2026-12-12)
 
-Not tested. Expect the same constraints (Sunspot and Aurora share the PVC stack,
-but Aurora's module names differ). No JAX in the `frameworks` module; nothing about
-Aurora is verified.
+Aurora is **not** blocked by glibc in general. The earlier `tpp.c:83` abort was
+caused by the 2025.3 compiler runtime on `LD_LIBRARY_PATH` (directly, or via
+`compiler/2025.3/env/vars.sh`). With the venv env only, `jax.devices()` on a
+compute node returns 12 `OneapiDevice`s and exits 0.
+
+```bash
+V=/home/foremans/venvs/jax-oneapi-aurora
+export LD_LIBRARY_PATH=/opt/aurora/26.181.0/oneapi/mpi/latest/lib:/opt/aurora/26.26.0/oneapi/umf/1.0/lib:$V/lib
+export ZE_FLAT_DEVICE_HIERARCHY=FLAT
+$V/bin/python -c "import jax; print(jax.devices())"   # 12 devices
+```
+
+Do **not** put `/opt/aurora/26.26.0/oneapi/compiler/2025.3/lib` on `LD_LIBRARY_PATH`
+and do not `source` its `vars.sh`. 2025.1 compiler env also passes; libfabric 2.3.1 fine.
+Full bisect, `ldd` diff, and the still-open per-library narrowing are in `AURORA.md`.
+Multi-node JAX on Aurora has not been exercised; treat it as Sunspot-proven only.
 
 ## Files here
 
@@ -112,6 +126,9 @@ Aurora is verified.
 - `mpi4jax_verify.py` — same with `jit` and a 4096-element case
 - `mpi4jax_shim.py` — registers mpi4jax's `xpu` lowerings/FFI targets under `oneapi`
 - `probe_nodes.py` — device/visibility probe
+- `oneccl4jax.{cc,py}` — XLA FFI → oneCCL shim (`SYCL` platform, `api_version=1`); `oneccl_verify.py`, `bench_oneccl4jax.py` (`--impl oneccl4jax|mpi4jax`), `build_oneccl4jax.pbs`
+- `AURORA.md` — Aurora `tpp.c:83` root cause + working env; `RESULTS.md` — 2026-12-12 dtype/bench tables
+- `PLUGIN_REBUILD.md`, `oneccl_initialize_topology.patch`, `probe_env.{py,pbs}` — plugin rebuild plan; patch untested on hardware
 - `mpi4jax-xpu-usm-staging.patch` — the local mpi4jax patch (USM staging via XLA-provided `sycl::queue`, MPI-facing buffers staged through malloc so Cray CXI never sees pinned USM)
 
 ## Inter-node collectives: JAX/mpi4jax vs PyTorch/xccl (measured)
@@ -178,17 +195,29 @@ Options, in order of leverage:
 
 Upstream status (checked 2026-12-11): no multi-node oneCCL support in `openxla/xla`; PyPI `jax-oneapi-pjrt` latest is 0.12.1 (2026-11-21); mpi4jax still host-stages on XPU. The Intel extension does not document multi-host collectives.
 
-## Aurora (2026-12-11, blocked)
-
-Not usable as-is. `mpi4jax_verify_all.py` on Aurora (PBS `9191264`, `debug`, account `datascience`) aborted both ranks at startup: `Fatal glibc error: tpp.c:83 (__pthread_tpp_change_priority): assertion failed`. A single-process import (`python -c 'import jax; print(jax.devices())'`, job `9191391`) fails identically, so this is not MPI pinning or mpi4jax: the oneapi PJRT plugin aborts inside glibc 2.38's thread-priority-inheritance assertion on the compute node. `ldd` with the job's `LD_LIBRARY_PATH` resolves every plugin dependency (plugin's `libumf.so.0` from the venv; the 2025.3 `libur_adapter_*` pull `libumf.so.1` from `/opt/aurora/26.26.0/oneapi/umf/1.0/lib`; `libsvml`, `libsycl`, `libur_loader` from 2025.3 compiler), so the cause is runtime behavior, not a missing library. The venv mixes 2025.1.x pip runtimes with 2025.3 system runtimes; rebuilding it pinned to one Aurora oneAPI release (all-2026.1 or all-2025.3) is the next thing to try.
-
 ## oneCCL FFI shim — working (Sunspot, 2026-12-11)
 
 `oneccl4jax.{cc,py}` implement option 2 above: XLA FFI handlers calling oneCCL device-side collectives directly on device buffers, registered for the `SYCL` platform with `api_version=1`.
 
 **Plugins/runtimes (all four must match):** jax-oneapi-pjrt/jax 0.12.1 (venv `~/venvs/jax-oneapi-0.12.1`, SYCL 2025.1 ABI) + Intel MPI 2021.18 + oneCCL **2021.15.2** from PyPI (`oneccl==2021.15.2`, extracted to `~/oneccl-2021.15.2`; the system `/opt/aurora/26.26.0/oneapi/ccl` is 2022.x and has the wrong SYCL symbol ABI for the 2025.1 venv; the 2026.1 `ccl/latest` is worse). Build with `build_oneccl4jax.pbs`; the shim is `oneccl-oneccl-2021.15.2` headers + `libccl.so.1` from the wheel.
 
-**Verified:** `oneccl_verify.py` on 2 nodes (jobs 12487654 ff.) — allgather, allreduce, reduce_scatter, broadcast: `max_err=0.0`, `RESULT PASS`, clean exit.
+**Verified:** `oneccl_verify.py` on 2 nodes. `f32` allgather/allreduce/reduce_scatter/broadcast
+(job 12487654 ff.) `max_err=0.0`. `f16` and `bf16` joined on 2026-12-12 (job 12487732): all collectives
+bitwise-equal to a rounded reference; bf16 previously read `max_abs_err=5.0e-01` because the harness
+summed unrounded f32 inputs against a bf16 result, not because of the shim.
+
+**Benchmarks (2026-12-12, job 12487735):** 2 nodes, 20 iters / 5 warmup. 64 MiB allreduce 11.1 ms
+(f32) / 12.0 ms (f16) / 12.4 ms (bf16); bcast ~6.0 ms across dtypes; allgather 14.9 ms (f32/bf16).
+Small-message latency ~0.36–0.5 ms. Full per-size tables in `RESULTS.md`.
+
+**allgather staging modes** (`ONECCL4JAX_AG_MODE`, default 1): `0` = no staging (XLA buffers straight
+to oneCCL), `1` = private device-USM temporaries with cross-context copies (no host bounce), `2` =
+legacy host bounce. f32/f16/bf16 all pass under mode 1.
+
+**bf16 caveat:** `jnp.full(..., dtype=jnp.bfloat16)` emits `SPV_KHR_bfloat16`, which this plugin's
+SPIR-V ingest rejects. Build bf16 arrays on the host (`jnp.array(np.full(..., dtype=ml_dtypes.bfloat16))`)
+as `oneccl_verify.py` / `bench_oneccl4jax.py` do. FFI collectives themselves never lower bf16
+arithmetic to SPIR-V.
 
 **Benchmarks** (2 nodes, 12 PVC tiles each, f32, job 12487655; mpi4jax baseline 12487656):
 
@@ -204,7 +233,7 @@ Not usable as-is. `mpi4jax_verify_all.py` on Aurora (PBS `9191264`, `debug`, acc
 | reduce_scatter | 64 MiB | 12.627 | 2.66 | n/a |
 | bcast | 64 MiB | 6.003 | 11.18 | 50.721 |
 
-Note allgather is ~3–5× slower than allreduce/red-scatter at large sizes (staging through a private device-USM buffer with a host bounce on both ends — XLA's buffers are not usable as oneCCL inputs directly). All other collectives pass XLA buffers straight to oneCCL.
+Note allgather pays the staging cost; 2026-12-12 numbers use mode 1 (device-USM, no host bounce), which roughly halves it vs the original host-bounce path (32.7 ms → 14.9 ms at 64 MiB). All other collectives pass XLA buffers straight to oneCCL.
 
 **Two non-obvious findings, load-bearing:**
 
@@ -213,4 +242,21 @@ Note allgather is ~3–5× slower than allreduce/red-scatter at large sizes (sta
 
 **I_MPI_OFFLOAD probe (job 12487658/12487659):** with `I_MPI_OFFLOAD=1`, `I_MPI_OFFLOAD_RDMA=1`, `I_MPI_OFFLOAD_CE=1`, mpi4jax reports no MLIR translation rule for `allreduce_mpi`/`allgather_mpi`/`bcast_mpi` on platform `oneapi` — i.e. the SYCL offload path is not wired into mpi4jax on this stack regardless of the env flag. MPI-offloaded XPU collectives are therefore not a usable path today; `oneccl4jax` is the working route.
 
-**Aurora caveat:** all of this is Sunspot-only. Aurora's plugin aborts in glibc `tpp.c:83` before any of this code runs (see above).
+
+## Plugin rebuild feasibility (2026-12-12)
+
+`PLUGIN_REBUILD.md` + `oneccl_initialize_topology.patch`. The 0.12.1 plugin was built from
+`openxla/xla` `97b8433b3ed82b78b742f751d2c7f510e5d78d25` (verified: sha256 of the tarball matches
+`archive_override` in jax v0.12.1 `MODULE.bazel`). The patch adds an NCCL-style `OnecclIdStore`
+(`InitializeTopology`) and applies cleanly to that tree. It has **not** been built or run.
+
+`--xla_gpu_collectives_implementation=oneccl` does **not** help: jobs 12487681/12487683/12487685
+all fail with the same `clique id callback must be passed via execution params`. The flag selects
+the implementation; it cannot install the missing callback.
+
+Recommendation from `PLUGIN_REBUILD.md`: upstream the patch (or ask Intel to ship
+`InitializeTopology` in `jax-oneapi-pjrt`); a full rebuild is a 4 h PBS job using the recipe there.
+Until then `oneccl4jax` / mpi4jax are the working paths.
+
+See `AURORA.md` for the Aurora env findings, `RESULTS.md` for the 2026-12-12 dtype/bench tables,
+and `PLUGIN_REBUILD.md` for the plugin rebuild plan.
