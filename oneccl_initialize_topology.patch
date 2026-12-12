@@ -141,7 +141,8 @@
 +    // implementation for why we read our own key too.
 +    ABSL_ASSIGN_OR_RETURN(std::string id_str,
 +                          kv_store_->Get(kv_key, absl::Minutes(10)));
-+    CliqueIds clique_ids(CliqueId(id_str));
++    CliqueIds clique_ids;
++    clique_ids.Add(CliqueId(id_str));
 +
 +    absl::MutexLock lock(mu_);
 +    auto result = cache_.emplace(*gpu_key, std::move(clique_ids));

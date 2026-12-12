@@ -2,7 +2,7 @@
 
 Date: 2026-12-12
 Worktree: `/Users/sam/checkouts/jaxxpu-plugin-rebuild`
-Status: patch verified applicable; full plugin rebuild **not started** (see "Recommendation").
+Status: patch applies cleanly; plugin was built successfully on Sunspot (job 12487756); one-node smoke passes; multi-node clique path still hangs — see "Build outcome".
 
 ## 1. XLA source provenance (what `src/` is)
 
@@ -173,3 +173,14 @@ in §4. The patch itself is ready and verified applicable.
   `/home/foremans/jax-itex-plugin/`.
 - `PLUGIN_REBUILD.md` — this file.
 - `src/` — **not committed** (318 MB vendored XLA tree + tarball).
+
+
+## Build outcome (2026-12-12, jobs 12487747–12487756, 12487763–12487767)
+
+- Full `jax-oneapi-pjrt` 0.12.1 wheel built on Sunspot from `jax-v0.12.1` + XLA `97b8433b` + patch; `BUILD_EXIT=0` (job 12487756, cache-warm ~10 min after earlier cold-fetch jobs).
+- Wheel: `/home/foremans/jax-oneapi-build-2026-12-12/dist/jax_oneapi_pjrt-0.12.1.dev0+selfbuilt-py3-none-manylinux_2_31_x86_64.whl`.
+- Fresh venv `/home/foremans/venvs/jax-oneapi-test-2026-12-12`; live venv untouched.
+- One-node smoke (job 12487763): 12 `OneapiDevice`s, matmul sum 262144.0. PASS.
+- Multi-node rebuilt-plugin probe (jobs 12487766/12487767): `jax.distributed.initialize` succeeds (`local=12 global=24`), but `shard_map(psum)` does **not** complete. The previous `"clique id callback must be passed via execution params"` error is gone; replaced by `rendezvous.cc` timeouts (`thunk initialization completion ... Expected 12 threads ... only 11 arrived`) and a fatal abort after ~30 s. So the patch is necessary but not sufficient; the collectives path still does not work cross-node.
+- Patch fixes folded back into `oneccl_initialize_topology.patch`: `@tsl//tsl/platform:numbers`, drop nonexistent `@com_google_absl//absl/strings:str_join`, and `CliqueIds clique_ids; clique_ids.Add(CliqueId(id_str));`.
+- Net: do **not** merge or ship this as a working multi-node path yet. Use mpi4jax/oneccl4jax. The patch remains a starting point for upstream work or a private rebuild with deeper debugging.
