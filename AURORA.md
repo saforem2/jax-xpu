@@ -28,7 +28,7 @@ Unsetting ZE_FLAT_DEVICE_HIERARCHY / FI_PROVIDER also passes — neither is the 
 2025.1 compiler env (`/opt/aurora/26.181.0/oneapi/compiler/2025.1.1/env/vars.sh`) also passes.
 Do NOT add 2025.3 compiler lib, do NOT source its vars.sh.
 
-## Repro / bisect results (job 9196148, bisect2 pending queue slot)
+## Repro / bisect results (jobs 9196148, 9196597, 9196624)
 
 | case | result |
 |---|---|
@@ -44,19 +44,63 @@ Do NOT add 2025.3 compiler lib, do NOT source its vars.sh.
 
 Deterministic across runs; abort happens at plugin/runtime init before devices print.
 
+### Per-library bisect (job 9196597, bisect2.pbs)
+Single-lib cases (each symlinked alone onto the base env):
+
+| case | result |
+|---|---|
+| base | PASS (12 devices) |
+| +libiomp5.so only | PASS |
+| +libiomp5.so.5 only | PASS |
+| +libsycl.so.8 only | plugin load fail: `LIBUR_LOADER_0.12 not found` (venv libur_loader is 0.11-era) |
+| +libsycl.so.8.0.0 only | PASS |
+| +libur_loader.so.0 only | plugin load fail: `LIBUR_LOADER_0.11 not found` (2025.3 loader is 0.12, venv libsycl needs 0.11) |
+| +libhwloc.so.15 only | PASS |
+| +libimf.so only | PASS |
+| +libintlc.so.5 only | PASS |
+| +libOpenCL.so.1 only | PASS |
+| +libirc.so only | PASS |
+| +libirng.so only | PASS |
+| +libsvml.so only | PASS |
+| +libur_adapter_level_zero.so.0 only | backend init fail: "No visible GPU devices" (adapter/loader mismatch, NOT tpp abort) |
+| +libur_adapter_opencl.so.0 only | PASS |
+| iomp5 both (.so + .so.5) | PASS |
+| sycl pair (.so.8 + .so.8.0.0) | plugin load fail (same LIBUR_LOADER_0.12) |
+| ur_adapter pair (l0 + opencl) | backend init fail: "No visible GPU devices" |
+| full 2025.3 compiler lib | ABORT (tpp.c:83) — reproduced |
+
+Combo bisect (job 9196624, bisect3.pbs, sycl+ur stack together):
+
+| case | result |
+|---|---|
+| ur-stack only (loader+level_zero+opencl adapters) | plugin load fail (`LIBUR_LOADER_0.12` vs venv sycl needing 0.11) — NOT tpp abort |
+| sycl+ur stack (sycl .8/.8.0.0 + loader + both adapters) | **ABORT (tpp.c:83)** |
+| sycl+ur+iomp5 | **ABORT (tpp.c:83)** |
+
+Conclusion: the tpp.c:83 abort is NOT attributable to any single library.
+No single 2025.3 lib reproduces it; the minimal reproducing set found is the
+{libsycl.so.8, libur_loader.so.0, libur_adapter_level_zero.so.0,
+libur_adapter_opencl.so.0} combination (sycl+ur stack). iomp5 is exonerated.
+Mixed-version pairing is itself incoherent (2025.3 sycl requires LIBUR_LOADER_0.12;
+venv's libsycl requires LIBUR_LOADER_0.11) — in the full 2025.3 env all four move
+together and the pthread-priority assertion fires during plugin init. Root cause is
+"mixing/replacing the SYCL+UR runtime stack with 2025.3", not one .so.
+
 ## ldd diff (plugin xla_oneapi_plugin.so, good vs 2025.3-prepended)
 Overridden by 2025.3: libsycl.so.8, libOpenCL.so.1, libhwloc.so.15, libimf.so,
 libintlc.so.5, libirc.so, libirng.so, libsvml.so, libur_loader.so.0,
 libur_adapter_level_zero.so.0, libur_adapter_opencl.so.0 (all resolve to 2025.3 instead of venv).
 
-## Root cause (partial)
-Not yet narrowed to a single .so; per-library bisect (bisect2.pbs: libiomp5, libsycl.so.8,
-libur_loader.so.0, libhwloc.so.15, libimf, libintlc, libOpenCL) is queued behind the
-per-user Q-state limit (job 9196499 holds the debug slot; bisect2 not yet run).
-The venv ships its own libsycl/libimf/libur_* (oneAPI 2025.1-era, matching venv build);
-2025.3's newer copies get picked up and one of them trips glibc's pthread priority
-assertion (tpp.c) — classic old-glibc vs new-libpthread-priority-API mismatch.
-Most likely single culprit candidates: libiomp5.so (2025.3 build, Dec/Jan dated) or libsycl.so.8.
+## Root cause
+Not a single .so. The tpp.c:83 abort reproduces only when the 2025.3
+SYCL+UR runtime stack (libsycl.so.8 + libur_loader.so.0 + libur_adapter_level_zero.so.0
++ libur_adapter_opencl.so.0) is prepended to LD_LIBRARY_PATH together (job 9196624).
+Every single-lib and iomp5-inclusive case either passes or fails with a benign
+symbol-version mismatch; no individual 2025.3 library triggers the abort.
+The venv ships its own libsycl/libimf/libur_* (oneAPI 2025.1-era, matching the venv
+build); 2025.3's newer copies move together and the pthread-priority assertion fires
+during plugin init — classic old-glibc vs new-libpthread-priority-API mismatch,
+triggered by the SYCL/UR runtime pair, not by libimf/libintlc/iomp5/hwloc/OpenCL.
 
 ## Original failing jobs explained
 - 9191391 (jax-mpi4jax-smoke): script sources 2025.3 vars.sh AND prepends 2025.3 compiler lib
@@ -66,6 +110,8 @@ Most likely single culprit candidates: libiomp5.so (2025.3 build, Dec/Jan dated)
 - 9191264/9191391 are NOT evidence of an Aurora JAX/plugin defect; fix = drop 2025.3 from env.
 
 ## Remaining unknowns
-- Single responsible .so within 2025.3 set (bisect pending queue slot).
 - Whether venv should be rebuilt against 2025.3 instead of avoiding it.
 - Whether mpirun-spawned ranks need the same env scrub (yes, per 9191264: both ranks aborted).
+- Exact mechanism inside the SYCL/UR pair that raises the pthread-priority
+  assertion (e.g. UR adapter spawning threads with SCHED_FIFO under a 2025.3
+  runtime on Aurora's glibc); not isolated further — per-library bisect is exhausted.
