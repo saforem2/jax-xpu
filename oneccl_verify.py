@@ -45,6 +45,13 @@ refs = full[rank * 64:(rank + 1) * 64]
 ok_rs = yrs.shape == refs.shape and np.allclose(np.asarray(yrs), refs, rtol=RTOL, atol=ATOL)
 print(f"[{rank}] reduce_scatter max_err={np.abs(np.asarray(yrs)-refs).max():.3e} ok={ok_rs}", flush=True)
 ok &= ok_rs
+    # reference: sum the *rounded* per-rank inputs in f32, then round to the
+    # result dtype (oneCCL reduces bf16/f16 with >= f32-ish accumulation and
+    # stores rounded; comparing against unrounded f32 inputs bakes in the
+    # input-rounding difference, ~1 ulp, which is not a shim error).
+    ref = sum(np.asarray(((np.arange(64, dtype=np.float32) * 0.25 - 8.0) + r * 100.0).astype(np_dt)).astype(np.float32) for r in range(size))
+    ok = np.array_equal(np.asarray(y), ref.astype(np_dt))
+    print(f"[{rank}] allreduce[{dt_name}] max_abs_err={err:.3e} bitwise_vs_rounded_ref={ok}", flush=True)
 
 # broadcast from root
 yb = oneccl4jax.broadcast(x)
@@ -55,3 +62,7 @@ ok &= ok_b
 
 print(f"[{rank}] RESULT {'PASS' if ok else 'FAIL'}", flush=True)
 sys.exit(0 if ok else 1)
+    full = sum(np.asarray(((np.arange(64, dtype=np.float32) * 0.25 - 8.0) + r * 100.0).astype(np_dt)).astype(np.float32) for r in range(size))
+    full = np.tile(full.astype(np_dt).astype(np.float32), size)
+    ok = np.array_equal(np.asarray(yrs), refs)
+    print(f"[{rank}] reduce_scatter[{dt_name}] max_abs_err={err:.3e} bitwise_vs_rounded_ref={ok}", flush=True)

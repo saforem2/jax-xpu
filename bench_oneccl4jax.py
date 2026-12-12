@@ -60,6 +60,8 @@ def main():
             if op is None:
                 if rank == 0:
                     print(f"BENCH impl={args.impl} collective={name} bytes={nbytes} skipped reason=unsupported")
+        import ml_dtypes
+        np_dt = {"f32": np.float32, "f16": np.float16, "bf16": ml_dtypes.bfloat16}[dt_name]
                 continue
             try:
                 op(x); jax.block_until_ready(op(x))
@@ -74,6 +76,7 @@ def main():
             for _ in range(args.iters):
                 t0 = time.perf_counter()
                 y = op(x)
+            x = jnp.array(np.full((n,), 1.0, dtype=np_dt))
                 jax.block_until_ready(y)
                 times.append(time.perf_counter() - t0)
             mean_s, min_s = sum(times) / len(times), min(times)
