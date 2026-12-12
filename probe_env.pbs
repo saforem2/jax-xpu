@@ -1,0 +1,23 @@
+#!/bin/bash -l
+#PBS -N jax-plugin-probe3
+#PBS -q workq
+#PBS -A datascience
+#PBS -l select=2
+#PBS -l walltime=00:10:00
+#PBS -l filesystems=home:tegu
+#PBS -j oe
+cd /home/foremans/jax-itex-plugin
+rm -f probe-*.log probe_env3.log
+module load oneapi/release/2025.3.1
+export VENV=/home/foremans/venvs/jax-oneapi-0.12.1
+export LD_LIBRARY_PATH=/opt/cray/libfabric/2.7.0/lib64:/opt/aurora/26.181.0/oneapi/mpi/latest/lib:$VENV/lib
+export ZE_FLAT_DEVICE_HIERARCHY=FLAT
+export FI_PROVIDER=cxi
+unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY ftp_proxy all_proxy ALL_PROXY
+mapfile -t NODES < "$PBS_NODEFILE"
+export COORD_HOST="${NODES[0]}"
+export COORD_PORT=29617
+echo "nodes: ${NODES[*]}"
+echo "XLA_FLAGS=${XLA_FLAGS:-<unset>}"
+timeout 240 /opt/aurora/26.181.0/oneapi/mpi/latest/bin/mpiexec -n 2 -ppn 1 --hostfile "$PBS_NODEFILE" $VENV/bin/python probe_env.py
+echo "EXIT=$?"

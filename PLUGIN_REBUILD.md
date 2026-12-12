@@ -1,0 +1,175 @@
+# OneCCL `InitializeTopology` patch — build feasibility and plan
+
+Date: 2026-12-12
+Worktree: `/Users/sam/checkouts/jaxxpu-plugin-rebuild`
+Status: patch verified applicable; full plugin rebuild **not started** (see "Recommendation").
+
+## 1. XLA source provenance (what `src/` is)
+
+`src/xla/` is a pristine extract of the XLA tree pinned by **JAX 0.12.1**, with
+`oneccl_initialize_topology.patch` already applied on top. Verified, not assumed:
+
+- Tarball: `src/xla-src.tar.gz`, single top-level dir `xla-97b8433b3ed82b78b742f751d2c7f510e5d78d25/`.
+  - base64(SHA256(tarball)) = `2TjWuHP6FcjwwBe7WNpHV/54kBriZ3rIjSTtWlF2O7I=`
+  - This is byte-identical to the `archive_override` integrity in `jax-v0.12.1/MODULE.bazel`:
+    `strip_prefix = "xla-97b8433b3ed82b78b742f751d2c7f510e5d78d25"`, same sha256,
+    URL `https://github.com/openxla/xla/archive/97b8433b3ed82b78b742f751d2c7f510e5d78d25.tar.gz`.
+  - Upstream commit `97b8433b3ed82b78b742f751d2c7f510e5d78d25` ("Update XNNPAK in XLA",
+    google-ml-automation, 2026-11-17) exists on `openxla/xla` (verified via GitHub API).
+- `diff` of the extracted tarball vs `src/xla/` shows exactly the three files in
+  `oneccl_initialize_topology.patch` differ — i.e. `src/xla` = pinned XLA + our patch, nothing else.
+- `git apply --reverse --check` of the patch against `src/xla` succeeds (i.e. the patch is exactly
+  the tree delta).
+- `src/xla` is **not a git repo** and is untracked; do not commit it.
+- XLA `.bazelversion` = **8.8.2**; JAX 0.12.1's `.bazelversion` = **9.3.1**. JAX's release CI builds
+  JAX (and the plugin) with 9.3.1; XLA's own CI uses 8.8.2.
+- JAX 0.12.1 note: `third_party/xla/wsl_vmm_large_allocations.patch` (CVE-ish VMM workaround) is
+  already **upstream** at `97b8433b` (patch does not apply; reverse-applies cleanly). So JAX's
+  effective source = `97b8433b` unmodified. No extra patch to carry.
+
+Plugin provenance cross-check (Sunspot, `~/venvs/jax-oneapi-0.12.1`):
+
+- `jax-oneapi-pjrt 0.12.1`, wheel built 2026-11-21, ships `jax_plugins/xla_oneapi/xla_oneapi_plugin.so`
+  (~479 MB) and `jax_plugins/xla_oneapi/version.py` with `_git_hash = None` (wheel build, not a git tree).
+- `jaxlib 0.12.1` `_git_hash = f89b64d60e936e8612f15d8d5dd0c0003d5007fb` = jax `jax-v0.12.1` /
+  "Prepare for JAX release 0.12.1" (2026-11-18). Consistent with the XLA pin above.
+- Conclusion: the installed plugin was built from the same XLA revision we have. The only deltas are
+  the three files in our patch. Rebuilding from this tree is the correct way to regenerate it.
+
+## 2. What the patch does
+
+`oneccl_initialize_topology.patch` (202 lines, 3 files, +133/−5):
+
+| File | Change |
+|---|---|
+| `xla/backends/gpu/collectives/BUILD` | Adds deps to the `oneccl_collectives` target: `//xla/pjrt/distributed:key_value_store_interface`, `//xla/runtime:device_id`, `//xla/runtime:process_id`, `//xla/tsl/platform:numbers`, `absl/strings`, `absl/strings:{str_format,str_join,string_view}`, `absl/synchronization`, `absl/time`. Drops unused `absl/algorithm:container`. |
+| `xla/backends/gpu/collectives/oneccl_collectives.cc` | Adds an anonymous-namespace `OnecclIdStore` mirroring `NcclIdStore`: root process (first root device from `GpuCliqueKey::GetRootDevices(1)`) calls `OnecclCollectives::CreateUniqueCliqueId()` (`onecclGetUniqueId`), publishes via `KeyValueStoreInterface::Set("root_process: %v; clique: devices=[%s]; communication_id=%v; incarnations=[%s]; collectives=oneccl")`, all ranks `Get(..., absl::Minutes(10))`, caches per `GpuCliqueKey`. Implements `OnecclCollectives::InitializeTopology()`: for `num_processes > 1` with a non-null KV store, returns a `CliqueIdCallback` closure; single-process returns `nullptr` (as before). Requires `Topology.kv_store != nullptr`, else `InvalidArgument`. |
+| `xla/backends/gpu/collectives/oneccl_collectives.h` | `InitializeTopology` now `final` and declared out-of-line (definition in .cc). |
+
+Semantics match the NCCL path exactly; the known oneCCL difference is documented in a comment
+(single-root; `xla_gpu_nccl_init_max_rank_per_root_ratio` does not apply).
+
+Wire-up already exists upstream: `se_gpu_pjrt_client.cc` calls
+`gpu_collectives->InitializeTopology({process_id, num_processes, local_device_states.size(), kv_store, device_to_process})`
+and passes the returned callback into `GpuExecutableRunOptions::set_clique_id_callback(...)`.
+`collective_cliques.cc` uses `params.clique_id_callback` when set, else the local-only default that
+throws "clique id callback must be passed via execution params" for non-local cliques — exactly the
+error we hit (see §5).
+
+Patch applicability (target: pristine `97b8433b`):
+- `git apply --check` → **clean** (verified on a fresh extract of the pinned tarball, and on top of the
+  already-applied `src/xla` via `--reverse --check`).
+- It does **not** apply to a tree where it is already applied (expected).
+- JAX's `wsl_vmm_large_allocations.patch` is already upstream at this revision; nothing to stack.
+
+## 3. Does it fix the observed failure? (analysis, not yet run)
+
+Yes, by construction:
+- Root cause of the Sunspot failure (job 12487685): `oneccl_collectives.cc` had no
+  `InitializeTopology` override, so `gpu_executable_run_options->clique_id_callback()` stayed empty
+  for cross-process cliques → `collective_cliques.cc` hit the `!gpu_key.is_local()` branch →
+  `INTERNAL: For non-local GPU cliques ... clique id callback must be passed via execution params`.
+- The patch installs exactly the missing callback through the existing PJRT KV-store path, the same
+  path NCCL uses. It does not change any other code path.
+- Residual risks (runtime, not compile-time): (a) `device_to_process`/`process_id` come from the PJRT
+  distributed runtime — verify they are populated for the SYCL/oneAPI client (they are for CUDA;
+  needs a 2-node run to confirm); (b) oneCCL unique-id exchange must happen before `onecclCommInitRankConfig`
+  on all ranks — the KV-store `Get(..., 10min)` provides the barrier; (c) 10-minute KV timeout vs slow
+  CXI rendezvous — probably fine, watch for it.
+
+## 4. Build feasibility on Sunspot
+
+Host: 52 cores, 1006 GB RAM (~955 free), 968 TB free on `/home`, bazelisk 1.24.0 in `~/bin`
+(bazel 9.3.1 fetched and runs; 8.8.2 also reachable). Network OK (github 200, storage.googleapis.com
+TLS OK, pypi 200). `/home/foremans/.cache/bazel` = 7.2 GB (from the Intel `openxla-src` build).
+gcc 7.5 (too old to drive this build directly; oneapi provides icpx/icx at
+`/opt/aurora/26.181.0/oneapi/compiler/latest/bin`). oneAPI 2026.1 and 2025.3.1 modules present;
+`/opt/aurora/26.181.0/oneapi/ccl/latest` = oneCCL **2022.1.0** (SYCL 2026 ABI),
+`~/oneccl-2021.15.2` = oneCCL 2021.15.2 (what the `jax[oneapi]` venv uses at runtime).
+
+### Dependency fetch estimate
+`jax[oneapi]==0.12.1` build pulls: hermetic Python 3.12, llvm-project, oneDNN, oneCCL (built from
+`github.com/uxlfoundation/oneCCL` @ `4ceafd15` v1 + `2022.0.0` v2, ~200 MB), MKL, tbb, umf, rules_*,
+grpc, protobuf, abseil, plus pip deps. Expect **8–15 GB** of repository/cache downloads and
+**15–30 GB** bazel output base. At observed home-filesystem throughput this is 20–60 min just for
+fetch, dominated by `llvm-project` and the hermetic oneapi toolchain (`rules_ml_toolchain`
+downloads the oneAPI toolkit, multi-GB).
+
+### Build time estimate
+`xla_oneapi_plugin.so` is a full XLA:GPU SYCL compile: **2500–3500 actions**, the large majority
+SYCL/LLVM codegen. Warm-cache incremental on this machine: 257 s for 7218 actions (observed,
+`jax-itex-build.o12487280`, Intel `openxla-src` fork, bazel 6.5). Cold build of the upstream
+`jax-v0.12.1` + `--config=oneapi` tree: **1.5–4 h** on 52 cores, with one or more toolchain
+adjustments likely (see risks). This exceeds a responsible 2 h unattended budget.
+
+### ABI / version match
+- Plugin must match `jaxlib 0.12.1` exactly → must build from the pinned XLA `97b8433b` (which we
+  have) with JAX 0.12.1's `build.py --wheels=jax-oneapi-pjrt --config=oneapi`, not from the Intel
+  `openxla-src` fork (which pins XLA `20a482597b`, bazel 6.5.0, oneapi 2026.1 — that fork is what
+  produced the archived 0.7.0 plugin and is **not** ABI/API-compatible with jax 0.12.1).
+- Hermetic toolchain: `--config=oneapi` sets `ONEAPI_VERSION` (default **2025.1**, must match the
+  pip wheel's `intel-sycl-rt==2025.1.1` / `impi-rt==2021.15.0`; CI uses `JAXCI_ONEAPI_VERSION=2025.1`).
+  Sunspot's system oneapi (2026.1 / 2025.3.1) would produce a different ABI — do **not** substitute;
+  the hermetic 2025.1 toolchain is downloaded by bazel, so no system oneapi is needed.
+- oneCCL: XLA builds `@oneccl` (v2 2022.0.0 + `@oneccl_v1` 4ceafd15, i.e. oneCCL 2022.x) **from source**
+  with `sycl_library`, `alwayslink=True` — statically linked into the plugin; the runtime
+  `oneccl 2021.15.2` in the venv is **not** used by the stock plugin. ABI is therefore self-consistent;
+  the known 2021.15.2-vs-2022.x skew only affects the standalone `oneccl4jax` FFI shim.
+- `oneccl_initialize_topology.patch` compiles against the same `oneccl.h` (C API) already used by
+  `oneccl_collectives.cc`; no new external deps beyond what the target already links.
+
+### What a rebuild actually requires
+1. A checkout of `jax-ml/jax` at tag `jax-v0.12.1` (network OK).
+2. `python build/build.py build --wheels=jax-oneapi-pjrt --bazel_options=--override_repository=xla=<patched XLA> --bazel_options=--config=oneapi --oneapi_version=2025.1 --output_path=dist` … or equivalently `--local_xla_path=<patched XLA>` (build.py maps `--local_xla_path` → `--override_repository`/`--override_module`). Note build.py still wants the full jax tree; the XLA override is the supported mechanism.
+3. Bazel 9.3.1 (via bazelisk, already fetches), hermetic oneapi 2025.1 (auto-downloaded), ~30 GB disk, one PBS job (`select=1`, 4 h walltime to be safe, `workq`, `-A datascience`), 52 cores.
+4. Post-build: replace `jax_plugins/xla_oneapi/xla_oneapi_plugin.so` in the venv (back it up), `pip install` the rebuilt wheel into a scratch venv first, re-run `probe_env.py` on 2 nodes.
+
+### Risks
+- **Hermetic toolchain download size / reliability** — LLVM+oneAPI ~10 GB from Google storage; fine on Sunspot but the most likely stall.
+- **Bazel 9.3.1 vs XLA 8.8.2 `.bazelversion`**: JAX CI uses 9.3.1 for the whole build; using the XLA-only 8.8.2 against the jax workspace would be wrong — use 9.3.1.
+- **`--config=oneapi` in jax `.bazelrc`** sets `SYCL_BUILD_HERMETIC=1`, `oneapi_version=2025.1`; do not mix with `TF_NEED_SYCL=1` env from the old Intel-fork build.
+- **Build time** likely 1.5–4 h; a 2 h PBS slot may be insufficient; use `walltime=04:00:00` on one node (or 2 nodes with `--config=remote` — not available).
+- **Runtime correctness unproven**: even a successful build does not prove the clique-id exchange works through Cray CXI; `probe_env.py` must be re-run (expect the `nodes FAILED` line to disappear).
+- Aurora is a poor substitute: same plugin aborts in `tpp.c:83` under glibc 2.38 there (job 9191391), unrelated to this patch.
+
+## 5. Evidence that `XLA_FLAGS=--xla_gpu_collectives_implementation=oneccl` does not help
+
+`probe_env.py` + `probe_env.pbs` (2 nodes, `workq`, jax 0.12.1, plugin 0.12.1), jobs **12487681** (crashed: `Fatal glibc error: tpp.c:83` from `oneapi/release/2025.3.1` on `LD_LIBRARY_PATH`), **12487683** (mpiexec arg error), **12487685** (correct run):
+
+```
+export XLA_FLAGS=--xla_gpu_collectives_implementation=oneccl   # or env default
+[0] init ok local=12 global=24
+[1] init ok local=12 global=24
+[0] nodes FAILED: JaxRuntimeError: INTERNAL: For non-local GPU cliques (cliques that span
+    multiple processes) clique id callback must be passed via execution params [executable_name='jit_f_nodes']
+[1] nodes FAILED: <same>
+```
+Both ranks. The flag only selects *which* collectives implementation XLA registers; it cannot
+supply the missing clique-id callback, which only `InitializeTopology()` can install. Confirmed in
+source: `gpu_collectives.cc:58` reads the flag to pick the implementation, while
+`collective_cliques.cc:201` raises the error when `params.clique_id_callback` is unset for a
+non-local clique. So the flag is necessary-adjacent but never sufficient.
+Full logs: `/home/foremans/jax-itex-plugin/jax-plugin-probe*.o1248768*` and `probe-{0,1}.log`.
+
+## 6. Options and recommendation
+
+| Option | Effort | Risk | Notes |
+|---|---|---|---|
+| (a) Rebuild `jax-oneapi-pjrt` from `jax-v0.12.1` + `--override_repository=xla=<patched 97b8433b>` | 1 node, ~4 h PBS job, ~10–15 GB downloads | Medium (hermetic toolchain, long build, needs CXI re-test) | The only path to a real fix in the plugin |
+| (b) Upstream the patch to `openxla/xla` (+ ask Intel to ship in `jax-oneapi-pjrt`) | 1 PR + review latency | Low technical risk; upstream timeline unknown | Correct long-term fix; the patch is small and mirrors NCCL |
+| (c) Keep `mpi4jax` (verified 2026-12-10, job 12487501/12487552, `RESULT PASS`) | 0 | None today | Correct but not performant (~2–8× slower than xccl at 1–16 MiB) |
+| (d) OneCCL FFI shim (`oneccl4jax.cc`, jobs 12487654+, all pass) | 0 | Maintenance of own shim | Fastest correct path today; not SPMD |
+
+**Recommendation: (b) now, (a) only as a deliberate 4-hour PBS job with the recipe in §4, not as an
+unattended side quest; keep (c)/(d) as the working path meanwhile.** Do not attempt the rebuild
+locally on the login node and do not use the Intel `openxla-src` fork (wrong XLA, wrong ABI).
+Given the 2 h budget in this task, the rebuild was **not** started; everything needed to start it is
+in §4. The patch itself is ready and verified applicable.
+
+## 7. Files in this commit
+
+- `oneccl_initialize_topology.patch` — the patch (applies cleanly to `97b8433b`).
+- `probe_env.py`, `probe_env.pbs` — reproducer for the multi-node failure; logs on Sunspot at
+  `/home/foremans/jax-itex-plugin/`.
+- `PLUGIN_REBUILD.md` — this file.
+- `src/` — **not committed** (318 MB vendored XLA tree + tarball).
