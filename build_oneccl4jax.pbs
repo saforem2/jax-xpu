@@ -8,7 +8,6 @@
 #PBS -j oe
 set -x
 cd /home/foremans/jax-itex
-cp -f /home/foremans/jax-itex/oneccl4jax.cc /home/foremans/jax-itex/oneccl4jax.cc
 V=/home/foremans/venvs/jax-oneapi-0.12.1
 export LD_LIBRARY_PATH=$V/lib:/home/foremans/oneccl-2021.15.2:/opt/aurora/26.26.0/oneapi/compiler/2025.3/lib:/opt/cray/libfabric/2.7.0/lib64:/opt/aurora/26.181.0/oneapi/mpi/latest/lib:$LD_LIBRARY_PATH
 CXX=/opt/aurora/26.26.0/oneapi/compiler/2025.3/bin/icpx
@@ -22,6 +21,6 @@ $CXX -O2 -shared -fPIC -std=c++17 -fsycl \
   -L/opt/aurora/26.181.0/oneapi/mpi/latest/lib -lmpi \
   -Wl,-rpath,/home/foremans/oneccl-2021.15.2 \
   -Wl,-rpath,/opt/aurora/26.181.0/oneapi/mpi/latest/lib \
-  -o oneccl4jax.so
+  -o _oneccl4jax.so
 echo "BUILD_EXIT=$?"
-ls -la oneccl4jax.so
+ls -la _oneccl4jax.so

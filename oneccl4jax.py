@@ -4,6 +4,9 @@ Usage:
     import oneccl4jax  # registers the FFI targets on import
     y = oneccl4jax.allreduce(x)   # x: jax array on XPU
 
+Dtypes: f32, f16, bf16 are exercised by the verify script; the handlers are
+dtype-generic and pass the XLA element type through to oneCCL.
+
 MPI-aware collective sizing: launched under mpiexec, the communicator size is
 PMI_SIZE (Intel MPI) / OMPI_COMM_WORLD_SIZE (Open MPI) / WORLD_SIZE, not the
 number of local XPUs that JAX reports.
@@ -32,8 +35,8 @@ def _world_size() -> int:
 
 _WORLD = _world_size()
 
-_TARGETS = ("oneccl_allreduce_f32", "oneccl_allgather_f32",
-            "oneccl_reduce_scatter_f32", "oneccl_broadcast_f32")
+_TARGETS = ("oneccl_allreduce", "oneccl_allgather",
+            "oneccl_reduce_scatter", "oneccl_broadcast")
 for name in _TARGETS:
     capsule = jax.ffi.pycapsule(getattr(_lib, name))
     for platform in ("SYCL", "sycl", "oneapi", "ONEAPI", "xpu", "XPU", "gpu"):
@@ -52,22 +55,22 @@ def _call(name, out_spec, x):
 
 
 def allreduce(x):
-    return _call("oneccl_allreduce_f32", jax.ShapeDtypeStruct(x.shape, x.dtype), x)
+    return _call("oneccl_allreduce", jax.ShapeDtypeStruct(x.shape, x.dtype), x)
 
 
 def allgather(x):
     n = _WORLD
     out = jax.ShapeDtypeStruct((x.shape[0] * n,) + x.shape[1:], x.dtype)
-    return _call("oneccl_allgather_f32", out, x)
+    return _call("oneccl_allgather", out, x)
 
 
 def reduce_scatter(x):
     n = _WORLD
     assert x.shape[0] % n == 0, f"reduce_scatter needs dim0 divisible by world size {n}"
     out = jax.ShapeDtypeStruct((x.shape[0] // n,) + x.shape[1:], x.dtype)
-    return _call("oneccl_reduce_scatter_f32", out, x)
+    return _call("oneccl_reduce_scatter", out, x)
 
 
 def broadcast(x):
     # root fixed at 0 (single communicator)
-    return _call("oneccl_broadcast_f32", jax.ShapeDtypeStruct(x.shape, x.dtype), x)
+    return _call("oneccl_broadcast", jax.ShapeDtypeStruct(x.shape, x.dtype), x)

@@ -1,11 +1,10 @@
-"""Correctness check for oneccl4jax against mpi4jax-free reference.
+"""Correctness check for oneccl4jax (f32, bf16, f16) vs numpy reference.
 
 Run under: mpiexec -n 2 -ppn 1 -hosts <n0>,<n1> $V/bin/python -u oneccl_verify.py
 Env: ZE_FLAT_DEVICE_HIERARCHY=FLAT, LD_LIBRARY_PATH incl. oneAPI ccl + 2025.3 compiler + venv lib.
-
-Strategy: each rank builds a full local array (rank-dependent), allreduce is a
-global sum, compare against numpy. We compare across the same jax/xpu path the
-FFI uses for dtype and shape.
+Bitwise-comparable vs numpy reference where the reduction order matches; otherwise
+we report max-abs-err and require it to be 0 for allgather/broadcast (pure copies)
+and small for allreduce/reduce_scatter (bf16 sums may differ in order).
 """
 import os, sys, socket
 import numpy as np
@@ -18,51 +17,69 @@ print(f"[{rank}] host={socket.gethostname()} size={size} jax={jax.__version__} d
 
 import oneccl4jax  # noqa: F401  registers FFI targets
 
-RTOL, ATOL = 1e-5, 1e-5
-base = (np.arange(64, dtype=np.float32) * 0.25 - 8.0) + rank * 100.0
-x = jnp.array(base)
+ok_all = True
 
-ok = True
+def check(name, got, ref, exact):
+    global ok_all
+    got = np.asarray(got)
+    ref = np.asarray(ref)
+    if got.shape != ref.shape:
+        print(f"[{rank}] {name} SHAPE MISMATCH got={got.shape} ref={ref.shape}", flush=True)
+        ok_all = False
+        return
+    if exact:
+        ok = np.array_equal(got, ref)
+        print(f"[{rank}] {name} bitwise_equal={ok}", flush=True)
+    else:
+        err = np.abs(got.astype(np.float32) - ref.astype(np.float32)).max() if got.size else 0.0
+        ok = err == 0.0
+        print(f"[{rank}] {name} max_abs_err={err:.3e} exact={ok}", flush=True)
+    ok_all &= bool(ok)
 
-y = oneccl4jax.allreduce(x)
-ref = sum((np.arange(64, dtype=np.float32) * 0.25 - 8.0) + r * 100.0 for r in range(size))
-ok_ar = np.allclose(np.asarray(y), ref, rtol=RTOL, atol=ATOL)
-print(f"[{rank}] allreduce max_err={np.abs(np.asarray(y)-ref).max():.3e} ok={ok_ar}", flush=True)
-ok &= ok_ar
+dtypes = [
+    ("f32", np.float32, jnp.float32),
+    ("f16", np.float16, jnp.float16),
+    ("bf16", ml_dtypes_bf16 := __import__("ml_dtypes").bfloat16, jnp.bfloat16),
+]
 
-# allgather: concat along axis 0
-yg = oneccl4jax.allgather(x)
-refg = np.concatenate([(np.arange(64, dtype=np.float32) * 0.25 - 8.0) + r * 100.0 for r in range(size)])
-ok_ag = yg.shape == refg.shape and np.allclose(np.asarray(yg), refg, rtol=RTOL, atol=RTOL)
-print(f"[{rank}] allgather shape={tuple(yg.shape)} max_err={np.abs(np.asarray(yg)-refg).max():.3e} ok={ok_ag}", flush=True)
-ok &= ok_ag
+for dt_name, np_dt, jnp_dt in dtypes:
+    base = (np.arange(64, dtype=np.float32) * 0.25 - 8.0) + rank * 100.0
+    x = jnp.array(base.astype(np_dt))
 
-# reduce_scatter: each rank receives 1/size of the summed vector
-yrs = oneccl4jax.reduce_scatter(jnp.tile(x, size))
-full = sum((np.arange(64, dtype=np.float32) * 0.25 - 8.0) + r * 100.0 for r in range(size))
-full = np.tile(full, size)
-refs = full[rank * 64:(rank + 1) * 64]
-ok_rs = yrs.shape == refs.shape and np.allclose(np.asarray(yrs), refs, rtol=RTOL, atol=ATOL)
-print(f"[{rank}] reduce_scatter max_err={np.abs(np.asarray(yrs)-refs).max():.3e} ok={ok_rs}", flush=True)
-ok &= ok_rs
+    # allreduce
+    y = oneccl4jax.allreduce(x)
     # reference: sum the *rounded* per-rank inputs in f32, then round to the
     # result dtype (oneCCL reduces bf16/f16 with >= f32-ish accumulation and
     # stores rounded; comparing against unrounded f32 inputs bakes in the
     # input-rounding difference, ~1 ulp, which is not a shim error).
     ref = sum(np.asarray(((np.arange(64, dtype=np.float32) * 0.25 - 8.0) + r * 100.0).astype(np_dt)).astype(np.float32) for r in range(size))
+    got = np.asarray(y).astype(np.float32)
+    err = np.abs(got - ref).max()
     ok = np.array_equal(np.asarray(y), ref.astype(np_dt))
     print(f"[{rank}] allreduce[{dt_name}] max_abs_err={err:.3e} bitwise_vs_rounded_ref={ok}", flush=True)
+    ok_all &= bool(ok)
 
-# broadcast from root
-yb = oneccl4jax.broadcast(x)
-refb = (np.arange(64, dtype=np.float32) * 0.25 - 8.0) + 0 * 100.0
-ok_b = np.allclose(np.asarray(yb), refb, rtol=RTOL, atol=ATOL)
-print(f"[{rank}] broadcast max_err={np.abs(np.asarray(yb)-refb).max():.3e} ok={ok_b}", flush=True)
-ok &= ok_b
+    # allgather (pure copy -> must be bitwise)
+    yg = oneccl4jax.allgather(x)
+    refg = np.concatenate([((np.arange(64, dtype=np.float32) * 0.25 - 8.0) + r * 100.0).astype(np_dt) for r in range(size)])
+    check(f"allgather[{dt_name}]", np.asarray(yg), refg, exact=True)
 
-print(f"[{rank}] RESULT {'PASS' if ok else 'FAIL'}", flush=True)
-sys.exit(0 if ok else 1)
+    # reduce_scatter
+    xr = jnp.array(np.tile(np.asarray(x), size))
+    yrs = oneccl4jax.reduce_scatter(xr)
     full = sum(np.asarray(((np.arange(64, dtype=np.float32) * 0.25 - 8.0) + r * 100.0).astype(np_dt)).astype(np.float32) for r in range(size))
     full = np.tile(full.astype(np_dt).astype(np.float32), size)
+    refs = full[rank * 64:(rank + 1) * 64].astype(np_dt)
+    got = np.asarray(yrs).astype(np.float32)
+    err = np.abs(got - refs.astype(np.float32)).max()
     ok = np.array_equal(np.asarray(yrs), refs)
     print(f"[{rank}] reduce_scatter[{dt_name}] max_abs_err={err:.3e} bitwise_vs_rounded_ref={ok}", flush=True)
+    ok_all &= bool(ok)
+
+    # broadcast (pure copy -> must be bitwise)
+    yb = oneccl4jax.broadcast(x)
+    refb = ((np.arange(64, dtype=np.float32) * 0.25 - 8.0) + 0 * 100.0).astype(np_dt)
+    check(f"broadcast[{dt_name}]", np.asarray(yb), refb, exact=True)
+
+print(f"[{rank}] RESULT {'PASS' if ok_all else 'FAIL'}", flush=True)
+sys.exit(0 if ok_all else 1)

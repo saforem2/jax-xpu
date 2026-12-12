@@ -5,15 +5,20 @@
 //   * Ranks/size come from Intel MPI (the launcher used for the multi-node runs).
 //     MPI is initialized with MPI_THREAD_MULTIPLE on first use; the KVS address
 //     is broadcast rank0 -> all ranks, then oneCCL wires the communicator up.
-//   * oneCCL needs buffers in its own context. XLA's buffers are not safe to use
-//     there, so allgather stages through private device-USM temporaries (send side
-//     via a host bounce buffer); other collectives pass XLA buffers directly and
-//     were verified on 2 nodes. Uses a private oneCCL context/queue; the XLA
-//     queue handed to the handler is used only to stage XLA memory.
+//   * Other collectives pass XLA buffers directly (verified on 2 nodes).
+//   * allgather staging is selectable via ONECCL4JAX_AG_MODE (default 1):
+//       0 = direct: pass XLA buffers straight to ccl::allgather (no staging)
+//       1 = device: stage through private device-USM temporaries with
+//           cross-context copies (no host bounce)
+//       2 = legacy: host bounce buffer via malloc_host + std::malloc
+//     Uses a private oneCCL context/queue; the XLA queue handed to the handler
+//     is used only to stage XLA memory.
 //
 // Exported handlers (registered from Python via jax.ffi.register_ffi_target):
-//   oneccl_allreduce_f32, oneccl_allgather_f32,
-//   oneccl_reduce_scatter_f32, oneccl_broadcast_f32
+//   oneccl_allreduce, oneccl_allgather,
+//   oneccl_reduce_scatter, oneccl_broadcast
+// dtype-generic: dtype comes from the XLA buffer's element type
+// (f32/f64/s32/s64/u8/bf16/f16 depending on handler).
 
 #include <sycl/sycl.hpp>
 #include <oneapi/ccl.hpp>
@@ -133,29 +138,61 @@ xla::ffi::Error allreduce_impl(sycl::queue* q,
   }
 }
 
+int allgather_mode() {
+  static int mode = []() {
+    const char* v = std::getenv("ONECCL4JAX_AG_MODE");
+    return v ? std::atoi(v) : 1;
+  }();
+  return mode;
+}
+
 xla::ffi::Error allgather_impl(sycl::queue* q,
                                ffi::AnyBuffer send,
                                ffi::Result<ffi::AnyBuffer> recv) {
   try {
     ccl::communicator& comm = get_comm(q);
     ccl::stream stream = make_stream(q);
+    const int mode = allgather_mode();
+    const size_t send_count = send.element_count();
+    if (mode == 0) {
+      // Direct: hand XLA buffers to oneCCL with no staging at all.
+      ccl::event ev = ccl::allgather(send.untyped_data(), recv->untyped_data(),
+                                     send_count, dtype_of(send.element_type()),
+                                     comm, stream);
+      ev.wait();
+      return xla::ffi::Error::Success();
+    }
     sycl::queue& cq = private_env().q;
-    float* tmp_send = (float*)sycl::malloc_device(send.size_bytes(), cq);
-    float* tmp_recv = (float*)sycl::malloc_device(recv->size_bytes(), cq);
+    if (mode == 1) {
+      // Device USM staging, no host bounce. Cross-context copies use both queues.
+      void* tmp_send = sycl::malloc_device(send.size_bytes(), cq);
+      void* tmp_recv = sycl::malloc_device(recv->size_bytes(), cq);
+      cq.memcpy(tmp_send, send.untyped_data(), send.size_bytes()).wait();
+      std::vector<size_t> recv_counts((size_t)comm.size(), send_count);
+      ccl::event ev = ccl::allgatherv(tmp_send, send_count, tmp_recv, recv_counts,
+                                      dtype_of(send.element_type()), comm, stream);
+      ev.wait();
+      q->memcpy(recv->untyped_data(), tmp_recv, recv->size_bytes()).wait();
+      sycl::free(tmp_send, cq);
+      sycl::free(tmp_recv, cq);
+      return xla::ffi::Error::Success();
+    }
+    // Legacy host bounce.
+    void* tmp_send = sycl::malloc_device(send.size_bytes(), cq);
+    void* tmp_recv = sycl::malloc_device(recv->size_bytes(), cq);
     {
-      float* bounce = (float*)sycl::malloc_host(send.size_bytes(), *q);
+      void* bounce = sycl::malloc_host(send.size_bytes(), *q);
       q->memcpy(bounce, send.untyped_data(), send.size_bytes()).wait();
       cq.memcpy(tmp_send, bounce, send.size_bytes()).wait();
       sycl::free(bounce, *q);
     }
     cq.memset(tmp_recv, 0, recv->size_bytes()).wait();
-    const size_t send_count = send.element_count();
     std::vector<size_t> recv_counts((size_t)comm.size(), send_count);
     ccl::event ev = ccl::allgatherv(tmp_send, send_count, tmp_recv, recv_counts,
                                     dtype_of(send.element_type()), comm, stream);
     ev.wait();
     {
-      float* bounce = (float*)std::malloc(recv->size_bytes());
+      void* bounce = std::malloc(recv->size_bytes());
       cq.memcpy(bounce, tmp_recv, recv->size_bytes()).wait();
       q->memcpy(recv->untyped_data(), bounce, recv->size_bytes()).wait();
       std::free(bounce);
@@ -203,28 +240,28 @@ xla::ffi::Error broadcast_impl(sycl::queue* q,
 }  // namespace
 
 XLA_FFI_DEFINE_HANDLER_SYMBOL(
-    oneccl_allreduce_f32, allreduce_impl,
+    oneccl_allreduce, allreduce_impl,
     ffi::Ffi::Bind()
         .Ctx<ffi::PlatformStream<sycl::queue*>>()
         .Arg<ffi::AnyBuffer>()
         .Ret<ffi::AnyBuffer>());
 
 XLA_FFI_DEFINE_HANDLER_SYMBOL(
-    oneccl_allgather_f32, allgather_impl,
+    oneccl_allgather, allgather_impl,
     ffi::Ffi::Bind()
         .Ctx<ffi::PlatformStream<sycl::queue*>>()
         .Arg<ffi::AnyBuffer>()
         .Ret<ffi::AnyBuffer>());
 
 XLA_FFI_DEFINE_HANDLER_SYMBOL(
-    oneccl_reduce_scatter_f32, reduce_scatter_impl,
+    oneccl_reduce_scatter, reduce_scatter_impl,
     ffi::Ffi::Bind()
         .Ctx<ffi::PlatformStream<sycl::queue*>>()
         .Arg<ffi::AnyBuffer>()
         .Ret<ffi::AnyBuffer>());
 
 XLA_FFI_DEFINE_HANDLER_SYMBOL(
-    oneccl_broadcast_f32, broadcast_impl,
+    oneccl_broadcast, broadcast_impl,
     ffi::Ffi::Bind()
         .Ctx<ffi::PlatformStream<sycl::queue*>>()
         .Arg<ffi::AnyBuffer>()
