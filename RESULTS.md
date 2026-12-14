@@ -84,12 +84,12 @@ The 24-rank run also exposed a finalization issue. Follow-up isolation (jobs
 - A native C++ oneCCL teardown control with `CCL_KERNEL_PATH` set (job
   12488013) exits cleanly (24/24 `MPI_Finalize` OK, RC=0). The earlier SIGABRT
   was a launch-environment bug (`CCL_KERNEL_PATH` unset), not oneCCL.
-- So the hang is in the Python/XLA/MPI shutdown path, not in oneCCL teardown,
-  and not a collective defect. `oneccl_run.py` forces `os._exit()` after the
-  test; production launchers should do the same until this is root-caused.
-- Not yet filed: this is not a oneCCL bug and not obviously an XLA bug either;
-  the discriminating probe (import-only vs. `MPI_Finalize` vs. XLA teardown)
-  has not been run.
+- 3-leg probe (jobs 12488020/12488021) narrowed the owner: every leg that calls
+  `MPI_Finalize` exits cleanly; only the shim's own unfinalized `MPI_Init_thread`
+  hangs. Local bug in `oneccl4jax.cc`, not oneCCL/XLA/MPI. Fixed with an
+  `atexit` finalize registered only when the shim did the init (rebuild job
+  12488023; verification jobs 12488024/12488025: normal exit RC=0 with 24/24
+  ranks, 24-rank correctness rerun PASS 24/24).
 
 ## Summary
 

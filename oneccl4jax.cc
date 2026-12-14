@@ -44,6 +44,7 @@ namespace {
 
 struct GlobalState {
   bool mpi_ready = false;
+  bool owns_mpi = false;
   int rank = -1;
   int size = 1;
   int local_rank = 0;
@@ -105,6 +106,27 @@ void ensure_mpi() {
   if (!initialized) {
     int provided = 0;
     MPI_Init_thread(nullptr, nullptr, MPI_THREAD_MULTIPLE, &provided);
+    s.owns_mpi = true;
+    // The shim leaks its oneCCL communicator/KVS by design; what the process
+    // still owes MPI is a matching MPI_Finalize, otherwise Intel MPI never
+    // reaches a clean exit and mpiexec SIGKILLs the ranks after the timeout.
+    // Registered only when we did the init, so an embedding application that
+    // already owns MPI (e.g. mpi4py) is never double-finalized.
+    static std::once_flag finalize_once;
+    std::call_once(finalize_once, [] {
+      std::atexit([] {
+        GlobalState& g = state();
+        if (!g.owns_mpi) return;
+        int finalized = 0;
+        MPI_Finalized(&finalized);
+        if (!finalized) {
+          int rc = MPI_Finalize();
+          if (rc != MPI_SUCCESS) {
+            std::fprintf(stderr, "[oneccl4jax] MPI_Finalize rc=%d\n", rc);
+          }
+        }
+      });
+    });
   }
   MPI_Comm_rank(MPI_COMM_WORLD, &s.rank);
   MPI_Comm_size(MPI_COMM_WORLD, &s.size);

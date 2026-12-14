@@ -234,11 +234,7 @@ for f32/f16/bf16 allreduce, allgather, reduce_scatter, and broadcast (job
 order-independent). Before this, the shim used one rank/GPU on a node and every
 rank collided on GPU 0.
 
-**Exit/teardown caveat (isolated, jobs 12487916/12488013/12488014):** at 24 ranks the collectives complete on all ranks, but ordinary Python process exit hangs in the MPI/XLA shutdown path: `normal` exit -> `mpiexec` RC=255 with only 21-23 of 24 ranks printing and ranks SIGKILLed at the 90 s timeout (PBS still reports `Exit_status=0`); forcing `os._exit(0)` -> RC=0 with all 24 ranks. A native C++ oneCCL control with `CCL_KERNEL_PATH` set finalizes cleanly (24/24 `MPI_Finalize`, RC=0), so this is not oneCCL's teardown; the earlier "native control aborts" observation was a launch bug (`CCL_KERNEL_PATH` unset). A mode that imports
-the shim and calls one collective behaves the same way, so this is finalization,
-not a collective defect; the 24-rank benchmark (job 12487907) exits 0 and every
-collective is correct. `oneccl_run.py` therefore forces `os._exit()` after the
-test and the rank-local result files are the authoritative signal.
+**Exit/teardown (fixed, jobs 12487916/12488013/12488014/12488020-25):** ordinary Python exit used to hang (`mpiexec` RC=255, ranks SIGKILLed; `os._exit(0)` exited cleanly). Not oneCCL: the native control finalizes cleanly (24/24 `MPI_Finalize`, RC=0) once `CCL_KERNEL_PATH` is set — the earlier native abort was a launch-env bug. 3-leg probe (import-only / MPI-finalize / collective without finalize) showed every leg that calls `MPI_Finalize` exits cleanly; only the shim's own `MPI_Init_thread` without a matching finalize hangs. Fixed in `oneccl4jax.cc` with an `atexit` finalize registered only when the shim did the init. Rebuilt (job 12488023) and verified: normal exit RC=0 with 24/24 ranks (12488024) and the 24-rank correctness suite passes (`oneccl_verify_order.py` uses plain `sys.exit(0)`; job 12488025, 24/24 PASS). `oneccl_run.py`'s `os._exit()` is now belt-and-suspenders, not required.
 
 Net: the original "clique id callback" error is one problem, and the multi-local-
 device oneCCL hang is the deeper one. The patched plugin still does not work

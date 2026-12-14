@@ -75,19 +75,32 @@ not a throughput path.
   job 12487962 (separate process per op; the first failure aborts with RC=11).
 - This is independent of oneCCL and not a `oneccl4jax` defect.
 
-## Needs a clean reproducer before filing
+## Resolved — do not file
 
-### Python finalization hang
+### Python finalization hang — local shim bug, fixed
 
-At 24 ranks, collectives complete but normal Python exit hangs; `os._exit(0)`
-exits cleanly (jobs 12487916/12488014). A native C++ oneCCL teardown control with
-`CCL_KERNEL_PATH` set passes 24/24 (job 12488013), so this is not a oneCCL
-teardown defect — the earlier native abort was a missing `CCL_KERNEL_PATH` in the
-launch script. The remaining question is whether plain `import jax` + exit hangs,
-or only `MPI_Finalize` ordering / XLA teardown. `oneccl_run.py` forces
-`os._exit()`; production launchers should do the same. Next step: 3-leg probe
-(import-only / `MPI_Finalize` / XLA teardown) with `CCL_KERNEL_PATH` set, plus an
-attached gdb on a hung rank. Do not file against oneCCL.
+3-leg probe (Sunspot, jobs 12488020/12488021, 24 ranks, `CCL_KERNEL_PATH` set):
+
+- `import jax` + `oneccl4jax` only → RC=0
+- jax + XLA add, no collectives → RC=0
+- mpi4py init + `MPI_Finalize` → RC=0; init without finalize via mpi4py → RC=0
+- collective + explicit `MPI_Finalize` (ctypes) → RC=0 (all 24 ranks rc=0)
+- collective + `os._exit(0)` → RC=0
+- collective + normal interpreter exit → RC=255, ranks SIGKILLed at timeout
+
+Owner: the shim. `oneccl4jax.cc` called `MPI_Init_thread` and never called
+`MPI_Finalize`; Intel MPI then never reaches a clean exit and mpiexec kills the
+ranks. Every leg that finalizes MPI exits cleanly — including with the leaked
+oneCCL communicators — so this is not a oneCCL, MPI, or XLA defect and nothing
+should be filed upstream.
+
+Fix: shim now registers an `atexit` handler (only when it did the init itself,
+so an embedding app like mpi4py that owns MPI is never double-finalized).
+Rebuilt `_oneccl4jax.so` on Sunspot (jobs 12488023/12488024): normal exit now
+RC=0 with 24/24 ranks and no `BAD TERMINATION`; 24-rank correctness rerun
+(`oneccl_verify_order.py`, `sys.exit(0)` path, job 12488025) PASS 24/24,
+all 286 collective checks exact. `os._exit()` in `oneccl_run.py` is now
+optional, not required.
 
 ## Do not file as an upstream bug
 
