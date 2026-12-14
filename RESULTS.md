@@ -51,6 +51,23 @@ One rank per PVC tile, 12 ranks/node, 24 ranks total, f32, 20 iterations after
 Single-run 24-GPU numbers; not directly comparable to the 2-GPU baseline above
 (different rank count and collective trees).
 
+## Aurora 24-rank / 24-GPU verification (2026-12-14, job 9203275)
+
+Same shim and `oneccl_verify_ranklog.py`, built on Aurora against the PyPI
+oneCCL 2021.15.2 wheel (headers staged from Sunspot) with the Aurora
+`/home/foremans/venvs/jax-oneapi-aurora` venv (jax/jaxlib 0.12.1, oneAPI
+2025.1 ABI). One MPI rank per PVC tile, 12 ranks/node, 24 ranks total, Cray
+libfabric 2.3.1 first on `LD_LIBRARY_PATH`:
+
+- `Exit_status = 0` from PBS.
+- 24/24 rank result files `True` for f32/f16/bf16 allreduce, allgather,
+  reduce_scatter and broadcast.
+- 24 `RESULT PASS`, 0 `RESULT FAIL`.
+
+Aurora now has the same verified 24-GPU `oneccl4jax` result as Sunspot. The
+`aurora_oneccl_verify.pbs` script is in the repo; `LD_LIBRARY_PATH` must keep
+`/opt/aurora/26.26.0/oneapi/compiler/2025.3/lib` off the path (see `AURORA.md`).
+
 The 24-rank run also exposed a finalization issue, isolated in job 12487916:
 after all collectives complete, ordinary Python exit hangs (RC=255 with 21-22 of
 24 ranks), while `os._exit(0)` exits cleanly with all 24 ranks. `oneccl_run.py`

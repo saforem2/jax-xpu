@@ -243,3 +243,13 @@ Net: the original "clique id callback" error is one problem, and the multi-local
 device oneCCL hang is the deeper one. The patched plugin still does not work
 multi-node and should not be shipped. The supported multi-node path is the FFI
 shim with one rank per GPU.
+
+## Aurora confirmation (2026-12-14, job 9203275)
+
+Same one-rank-per-GPU shim on Aurora `capacity` queue, built against the PyPI
+oneCCL 2021.15.2 wheel with the Aurora venv (`/home/foremans/venvs/jax-oneapi-aurora`,
+jax/jaxlib 0.12.1, oneAPI 2025.1 ABI) and Cray libfabric 2.3.1:
+`Exit_status = 0`, 24/24 rank result files `True` for f32/f16/bf16 allreduce,
+allgather, reduce_scatter and broadcast (24 `RESULT PASS`, 0 `RESULT FAIL`).
+This is the same verified result as Sunspot job 12487902. Reproduction script:
+`aurora_oneccl_verify.pbs`.

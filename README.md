@@ -63,9 +63,10 @@ exports a global rank. With that, `oneccl_verify_order.py` passes at 24 ranks /
   `jax-oneapi-plugin`/`jax-oneapi-pjrt` 0.12.1, not that extension.
 - Aurora: `jax-oneapi-pjrt` 0.12.1 works single-node in the Aurora venv
   (`jax.devices()` returns 12 `OneapiDevice`s) once the 2025.3 compiler lib is
-  off `LD_LIBRARY_PATH` (see `AURORA.md`). Multi-node is being exercised with the
-  same one-rank-per-GPU `oneccl4jax` recipe as Sunspot; until that job lands,
-  treat multi-node as Sunspot-proven only.
+  off `LD_LIBRARY_PATH` (see `AURORA.md`). Multi-node is verified on Aurora too:
+  the same one-rank-per-GPU `oneccl4jax` recipe passes 24 ranks / 24 GPUs
+  (job 9203275, `Exit_status=0`), using the Aurora venv, oneCCL 2021.15.2 from
+  PyPI, and Cray libfabric 2.3.1.
 
 ## Environment that works (Sunspot)
 
@@ -141,9 +142,9 @@ $V/bin/python -c "import jax; print(jax.devices())"   # 12 devices
 Do **not** put `/opt/aurora/26.26.0/oneapi/compiler/2025.3/lib` on `LD_LIBRARY_PATH`
 and do not `source` its `vars.sh`. 2025.1 compiler env also passes; libfabric 2.3.1 fine.
 Full bisect, `ldd` diff, and the still-open per-library narrowing are in `AURORA.md`.
-Multi-node on Aurora is being exercised with `aurora_oneccl_verify.pbs` (build
-the shim against the 2021.15.2 wheel and run 24 ranks / 24 GPUs); the queue
-state is in that job. Sunspot evidence is jobs 12487902/12487907.
+Multi-node on Aurora is verified with `aurora_oneccl_verify.pbs`: build the shim
+against the 2021.15.2 wheel and run 24 ranks / 24 GPUs (job 9203275, 24/24
+`RESULT PASS`). Sunspot evidence is jobs 12487902/12487907.
 
 ## Files here
 
