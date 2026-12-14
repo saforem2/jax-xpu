@@ -234,10 +234,7 @@ for f32/f16/bf16 allreduce, allgather, reduce_scatter, and broadcast (job
 order-independent). Before this, the shim used one rank/GPU on a node and every
 rank collided on GPU 0.
 
-**Exit/teardown caveat (isolated, job 12487916):** at 24 ranks the collectives complete on all ranks, but ordinary Python process exit hangs in MPI/XLA/oneCCL
-finalization: `normal` exit -> `mpiexec` RC=255 with only 21-22 of 24 ranks
-printing (PBS still reports `Exit_status=0` for 12487902/12487907 even though the
-internal launcher sees RC=255); forcing `os._exit(0)` -> RC=0 with all 24 ranks. A mode that imports
+**Exit/teardown caveat (isolated, jobs 12487916/12488013/12488014):** at 24 ranks the collectives complete on all ranks, but ordinary Python process exit hangs in the MPI/XLA shutdown path: `normal` exit -> `mpiexec` RC=255 with only 21-23 of 24 ranks printing and ranks SIGKILLed at the 90 s timeout (PBS still reports `Exit_status=0`); forcing `os._exit(0)` -> RC=0 with all 24 ranks. A native C++ oneCCL control with `CCL_KERNEL_PATH` set finalizes cleanly (24/24 `MPI_Finalize`, RC=0), so this is not oneCCL's teardown; the earlier "native control aborts" observation was a launch bug (`CCL_KERNEL_PATH` unset). A mode that imports
 the shim and calls one collective behaves the same way, so this is finalization,
 not a collective defect; the 24-rank benchmark (job 12487907) exits 0 and every
 collective is correct. `oneccl_run.py` therefore forces `os._exit()` after the

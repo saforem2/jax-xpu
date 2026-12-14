@@ -73,12 +73,23 @@ The bf16 SPIR-V report (`jax-ml/jax#43460`) rests on Sunspot evidence
 (job 12487962) only; the Aurora bf16 probe job (9203481) was cancelled before
 start and produced no result.
 
-The 24-rank run also exposed a finalization issue, isolated in job 12487916:
-after all collectives complete, ordinary Python exit hangs (RC=255 with 21-22 of
-24 ranks), while `os._exit(0)` exits cleanly with all 24 ranks. `oneccl_run.py`
-forces that path; production launchers should use `os._exit()` after their
-collectives (or fix the MPI/oneCCL teardown path) rather than relying on normal
-interpreter shutdown.
+The 24-rank run also exposed a finalization issue. Follow-up isolation (jobs
+12487916, 12488012, 12488013, 12488014) showed:
+
+- Collectives complete on all 24 ranks in every Python mode; the sums are
+  correct.
+- Ordinary Python exit hangs; `mpiexec` reports RC=255 with ranks SIGKILLed at
+  the 90 s timeout, and the set of stuck ranks varies run to run. `os._exit(0)`
+  exits cleanly (RC=0). Reproduced (job 12488014).
+- A native C++ oneCCL teardown control with `CCL_KERNEL_PATH` set (job
+  12488013) exits cleanly (24/24 `MPI_Finalize` OK, RC=0). The earlier SIGABRT
+  was a launch-environment bug (`CCL_KERNEL_PATH` unset), not oneCCL.
+- So the hang is in the Python/XLA/MPI shutdown path, not in oneCCL teardown,
+  and not a collective defect. `oneccl_run.py` forces `os._exit()` after the
+  test; production launchers should do the same until this is root-caused.
+- Not yet filed: this is not a oneCCL bug and not obviously an XLA bug either;
+  the discriminating probe (import-only vs. `MPI_Finalize` vs. XLA teardown)
+  has not been run.
 
 ## Summary
 

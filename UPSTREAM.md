@@ -79,10 +79,15 @@ not a throughput path.
 
 ### Python finalization hang
 
-At 24 ranks, collectives complete but normal Python exit can hang; `os._exit(0)`
-exits cleanly (job 12487916). `oneccl_run.py` is the workaround. Do not file
-this against oneCCL until a native (no-JAX, no-Python) teardown control or an
-MPI/oneCCL-specific minimal reproducer identifies the owner.
+At 24 ranks, collectives complete but normal Python exit hangs; `os._exit(0)`
+exits cleanly (jobs 12487916/12488014). A native C++ oneCCL teardown control with
+`CCL_KERNEL_PATH` set passes 24/24 (job 12488013), so this is not a oneCCL
+teardown defect — the earlier native abort was a missing `CCL_KERNEL_PATH` in the
+launch script. The remaining question is whether plain `import jax` + exit hangs,
+or only `MPI_Finalize` ordering / XLA teardown. `oneccl_run.py` forces
+`os._exit()`; production launchers should do the same. Next step: 3-leg probe
+(import-only / `MPI_Finalize` / XLA teardown) with `CCL_KERNEL_PATH` set, plus an
+attached gdb on a hung rank. Do not file against oneCCL.
 
 ## Do not file as an upstream bug
 
