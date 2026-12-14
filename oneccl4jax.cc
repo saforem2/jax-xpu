@@ -32,6 +32,7 @@
 #include <mutex>
 #include <unordered_map>
 #include <cstdio>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
@@ -45,6 +46,7 @@ struct GlobalState {
   bool mpi_ready = false;
   int rank = -1;
   int size = 1;
+  int local_rank = 0;
   ccl::shared_ptr_class<ccl::kvs> kvs;
   std::unique_ptr<ccl::communicator> comm;  // Device communicator, bound to the XLA queue's context
   std::mutex mu;
@@ -55,11 +57,42 @@ GlobalState& state() {
   return *s;
 }
 
+void ensure_mpi();
+
+// oneCCL cannot create multiple communicators for multiple local devices in a
+// single process (it hangs with 2+ local devices per rank on PVC). The shim
+// therefore runs one MPI rank per GPU: rank N's private queue must be bound to
+// node-local GPU N rather than the default device selected by gpu_selector_v.
+sycl::device private_device() {
+  sycl::platform platform(sycl::gpu_selector_v);
+  std::vector<sycl::device> devices =
+      platform.get_devices(sycl::info::device_type::gpu);
+  if (devices.empty()) {
+    throw std::runtime_error("oneccl4jax: no SYCL GPU devices found");
+  }
+  const int local_rank = state().local_rank;
+  // ZE_AFFINITY_MASK may expose only the rank's assigned GPU, so index modulo
+  // the visible device list.
+  sycl::device selected =
+      devices.at(static_cast<size_t>(local_rank) % devices.size());
+  std::fprintf(stderr,
+               "[oneccl4jax] rank=%d local_rank=%d/%d visible_gpus=%zu "
+               "device=%s\n",
+               state().rank, local_rank, state().size,
+               devices.size(),
+               selected.get_info<sycl::info::device::name>().c_str());
+  return selected;
+}
+
 struct PrivateEnv {
   sycl::queue q;
-  PrivateEnv() : q(sycl::gpu_selector_v) {}
+  PrivateEnv() : q(private_device()) {}
 };
+
 PrivateEnv& private_env() {
+  // All handlers reach this through get_comm() (which calls ensure_mpi()), but
+  // keep direct callers such as make_stream() safe as well.
+  ensure_mpi();
   static PrivateEnv* env = new PrivateEnv();
   return *env;
 }
@@ -75,6 +108,29 @@ void ensure_mpi() {
   }
   MPI_Comm_rank(MPI_COMM_WORLD, &s.rank);
   MPI_Comm_size(MPI_COMM_WORLD, &s.size);
+
+  // Node-local rank: ranks on the same node share an MPI shared-memory
+  // communicator. Bind rank N to local GPU N in private_device().
+  MPI_Comm local_comm = MPI_COMM_NULL;
+#if defined(MPI_VERSION) && MPI_VERSION >= 3
+  MPI_Comm_split_type(MPI_COMM_WORLD, MPI_COMM_TYPE_SHARED, /*key=*/0,
+                      MPI_INFO_NULL, &local_comm);
+#else
+  // MPI < 3 has no MPI_Comm_split_type.
+  MPI_Comm_split(MPI_COMM_WORLD, /*color=*/0, /*key=*/0, &local_comm);
+#endif
+  MPI_Comm_rank(local_comm, &s.local_rank);
+  MPI_Comm_free(&local_comm);
+
+  // Test/launcher override when the MPI split does not reflect the intended
+  // device mapping.
+  if (const char* v = std::getenv("ONECCL4JAX_LOCAL_RANK")) {
+    char* end = nullptr;
+    const long parsed = std::strtol(v, &end, 10);
+    if (end != v && *end == '\0' && parsed >= 0) {
+      s.local_rank = static_cast<int>(parsed);
+    }
+  }
   s.mpi_ready = true;
 }
 

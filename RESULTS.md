@@ -2,6 +2,61 @@
 
 Date: 2026-12-12. Machine: Sunspot (2 nodes, PVC), Intel MPI 2021.18, oneCCL 2021.15.2, jax 0.12.1 (jax-oneapi-0.12.1 venv), `ZE_FLAT_DEVICE_HIERARCHY=FLAT`.
 
+Topology for the dtype/bench tables below: **2 MPI ranks, one per node, one GPU per rank** (2 GPUs total).
+Native oneCCL controls (jobs 12487856/12487859) show oneCCL hangs when a process creates
+communicators for multiple local devices. Per-rank GPU binding in `oneccl4jax.cc`
+(`MPI_Comm_split_type`, optional `ONECCL4JAX_LOCAL_RANK` override) fixes that; the
+24-rank/24-GPU verification is in the next section. The dtype tables are retained
+as the original 2-GPU baseline, not a 24-GPU measurement.
+
+## 24-rank / 24-GPU verification (2026-12-14, jobs 12487902/12487907)
+
+One MPI rank per PVC tile, 12 ranks/node, 24 ranks total, `ZE_AFFINITY_MASK=PMI_RANK % 12`,
+patched `oneccl4jax.cc` (`_oneccl4jax_localrank.so`). All 24 rank-local result files
+report `True` for f32/f16/bf16 allreduce, allgather, reduce_scatter and broadcast,
+using `oneccl_verify_order.py` (constant per-rank inputs so reductions are
+order-independent). The per-rank result files are authoritative: the verify
+launcher can still exit 255 at teardown (one rank hangs after all collectives),
+while the 24-rank benchmark job 12487907 exits 0. An earlier failure of that test at 24 ranks was a harness bug
+(64 elements is not divisible by 24), not a collective failure. Original
+`oneccl_verify.py` at 24 ranks also completes; its f16/bf16 reduction comparisons
+are order-sensitive, so it prints FAIL even though `allreduce[f32]`,
+`allgather[f32]`, `reduce_scatter[f32]` and `broadcast[f32]` are bitwise exact on
+all 24 ranks.
+
+## 24-rank / 24-GPU f32 benchmark (2026-12-14, job 12487907)
+
+One rank per PVC tile, 12 ranks/node, 24 ranks total, f32, 20 iterations after
+5 warmup, `bench_oneccl4jax.py`. Job exits 0; all four collectives run.
+
+| op | bytes | mean_ms | algbw GB/s |
+|----|-------|---------|------------|
+| allreduce | 4 KiB | 0.607 | 0.013 |
+| allreduce | 64 KiB | 0.696 | 0.180 |
+| allreduce | 1 MiB | 1.685 | 1.193 |
+| allreduce | 16 MiB | 18.024 | 1.784 |
+| allgather | 4 KiB | 1.045 | 0.090 |
+| allgather | 64 KiB | 1.073 | 1.404 |
+| allgather | 1 MiB | 5.471 | 4.408 |
+| allgather | 16 MiB | 93.207 | 4.140 |
+| reduce_scatter | 4 KiB | 0.659 | 0.006 |
+| reduce_scatter | 64 KiB | 0.656 | 0.096 |
+| reduce_scatter | 1 MiB | 0.832 | 1.208 |
+| reduce_scatter | 16 MiB | 5.796 | 2.774 |
+| bcast | 4 KiB | 0.411 | 0.010 |
+| bcast | 64 KiB | 0.703 | 0.093 |
+| bcast | 1 MiB | 1.965 | 0.534 |
+| bcast | 16 MiB | 18.754 | 0.895 |
+
+Single-run 24-GPU numbers; not directly comparable to the 2-GPU baseline above
+(different rank count and collective trees).
+
+The 24-rank run also exposed a teardown issue: a rank can finish all collectives
+and then hang on exit because the shim intentionally leaks its communicator/KVS
+to avoid static-teardown ordering crashes. `oneccl_run.py` uses `os._exit()` after
+the test script to avoid that; production launchers should call `MPI_Finalize()`
+before exit (or use the same forced-exit pattern) until the teardown path is fixed.
+
 ## Summary
 
 - f32: all collectives exact (bitwise vs f32 reference).
@@ -15,7 +70,7 @@ Date: 2026-12-12. Machine: Sunspot (2 nodes, PVC), Intel MPI 2021.18, oneCCL 202
 
 Interpretation: the SPIR-V rejection comes from the Level Zero / XLA convolution compiler path for some bf16 elementwise/constant ops, not from the oneCCL FFI path (the FFI handler moves raw bytes; it never lowers bf16 arithmetic to SPIR-V). Pure bf16 copies/collectives through the shim are fine. Some XLA-level bf16 producers can still emit SPV_KHR_bfloat16, which this plugin's SPIR-V ingest does not accept — so "bf16 in XLA on this stack" is not fully supported; bf16 is only trustworthy through the FFI/collective path with numpy-created inputs. Not masked: we changed the test input construction, not any error handling, and the limitation is recorded here.
 
-## Verification jobs (2 nodes, `oneccl_verify.pbs`)
+## Verification jobs (2 nodes, 2 ranks / 2 GPUs, `oneccl_verify.pbs`)
 
 | Job | Result |
 |-----|--------|
@@ -25,7 +80,7 @@ Interpretation: the SPIR-V rejection comes from the Level Zero / XLA convolution
 
 reference change only; shim `.so` unchanged since 12487684 build.
 
-## Benchmarks (job 12487735, 2 nodes, 20 iters, algbw = algorithmic BW)
+## Benchmarks (job 12487735, 2 nodes, 2 ranks / 2 GPUs, 20 iters, algbw = algorithmic BW)
 
 | op | dtype | bytes | mean_ms | algbw GB/s |
 |----|-------|-------|---------|------------|

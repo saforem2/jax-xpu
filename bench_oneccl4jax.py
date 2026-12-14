@@ -5,6 +5,7 @@ Run under: mpiexec -n 2 -ppn 1 -hosts <n0>,<n1> $V/bin/python -u bench_oneccl4ja
 Prints BENCH lines. Dtypes: f32, bf16, f16 (mpi4jax path: f32 only).
 """
 import argparse
+import os
 import time
 import numpy as np
 import jax
@@ -30,8 +31,11 @@ def parse_args():
 def main():
     args = parse_args()
     import socket
-    from mpi4py import MPI
-    rank, world = MPI.COMM_WORLD.Get_rank(), MPI.COMM_WORLD.Get_size()
+    # Use launcher env (not mpi4py): the shim must be the first MPI initializer
+    # and calls MPI_Init_thread(MPI_THREAD_MULTIPLE). Importing mpi4py first
+    # initializes MPI single-threaded and breaks oneCCL.
+    rank = int(os.environ.get("PMI_RANK", os.environ.get("OMPI_COMM_WORLD_RANK", "0")))
+    world = int(os.environ.get("PMI_SIZE", os.environ.get("OMPI_COMM_WORLD_SIZE", "1")))
 
     if args.impl == "oneccl4jax":
         import oneccl4jax
@@ -63,6 +67,8 @@ def main():
             if nbytes > args.max_mb * 1024 * 1024:
                 continue
             n = max(1, nbytes // esz)
+            # reduce_scatter needs dim0 divisible by world size.
+            n = max(world, ((n + world - 1) // world) * world)
             x = jnp.array(np.full((n,), 1.0, dtype=np_dt))
             jax.block_until_ready(x)
             for name, op in ops.items():

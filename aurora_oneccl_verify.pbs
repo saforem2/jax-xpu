@@ -1,0 +1,62 @@
+#!/bin/bash -l
+#PBS -N aurora-oneccl-verify
+#PBS -q capacity
+#PBS -A datascience
+#PBS -l select=2
+#PBS -l walltime=00:40:00
+#PBS -l filesystems=home
+#PBS -l place=scatter
+#PBS -j oe
+unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY ftp_proxy all_proxy ALL_PROXY HYDRA_BSTRAP_PROXY_ID no_proxy NO_PROXY
+mapfile -t NODES < "$PBS_NODEFILE"
+echo "nodes: ${NODES[*]}"
+
+V=/home/foremans/venvs/jax-oneapi-aurora
+ONECCL=/home/foremans/oneccl-2021.15.2
+MPI=/opt/aurora/26.181.0/oneapi/mpi/latest
+CXX=/opt/aurora/26.26.0/oneapi/compiler/2025.3/bin/icpx
+WORK=/home/foremans/aurora-oneccl
+mkdir -p "$ONECCL/include" "$ONECCL/lib" "$WORK"
+
+# oneCCL 2021.15.2 from the PyPI wheel (libs) + the headers staged from Sunspot.
+cp -f /tmp/include/oneapi/ccl.hpp "$ONECCL/include/oneapi/ccl.hpp"
+cp -rf /tmp/include/oneapi/ccl "$ONECCL/include/oneapi/"
+cp -f "$ONECCL/oneccl-2021.15.2.data/data/lib/"libccl.so* "$ONECCL/lib/"
+ln -sf libccl.so.1 "$ONECCL/lib/libccl.so"
+ls -la "$ONECCL/include/oneapi/ccl.hpp" "$ONECCL/lib/libccl.so"
+
+cd "$WORK"
+export ZE_FLAT_DEVICE_HIERARCHY=FLAT PYTHONUNBUFFERED=1
+export LD_LIBRARY_PATH=$ONECCL/lib:$MPI/lib:/opt/cray/libfabric/2.3.1/lib64:/opt/aurora/26.26.0/oneapi/umf/1.0/lib:$V/lib
+$CXX -O2 -shared -fPIC -std=c++17 -fsycl \
+  -I$ONECCL/include -I$V/include -I$MPI/include \
+  -I$V/lib/python3.14/site-packages/jaxlib/include \
+  oneccl4jax.cc -L$ONECCL/lib -lccl -L$MPI/lib -lmpi \
+  -Wl,-rpath,$ONECCL/lib -Wl,-rpath,$MPI/lib -o _oneccl4jax.so
+echo "BUILD_EXIT=$?"
+[ -f _oneccl4jax.so ] || exit 1
+
+cat > mask_wrapper.sh <<'WRAP'
+#!/usr/bin/env bash
+set -uo pipefail
+ppn="${ONECCL4JAX_PPN:-1}"
+rank="${PMI_RANK:-${PMIX_RANK:-0}}"
+export ZE_AFFINITY_MASK=$(( rank % ppn ))
+exec "$@"
+WRAP
+chmod +x mask_wrapper.sh
+rm -f rank_*.result
+set +e
+ONECCL4JAX_PPN=12 timeout --signal=KILL 300 $MPI/bin/mpiexec \
+  -n 24 -ppn 12 -hostfile "$PBS_NODEFILE" \
+  ./mask_wrapper.sh $V/bin/python -u oneccl_run.py oneccl_verify_ranklog.py \
+  > ranklog24.log 2>&1
+rc=$?
+set -e
+rank_files=$(ls rank_*.result 2>/dev/null | wc -l)
+true_files=$(awk '$3=="True"' rank_*.result 2>/dev/null | wc -l)
+echo "mpiexec RC=$rc"
+echo "rank result files: $rank_files (expect 24)"
+echo "all True: $true_files (expect 24)"
+grep -a "RESULT PASS" ranklog24.log | head -30
+if [ "$rank_files" -eq 24 ] && [ "$true_files" -eq 24 ]; then exit 0; else exit 1; fi

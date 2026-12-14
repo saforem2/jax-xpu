@@ -196,3 +196,50 @@ in §4. The patch itself is ready and verified applicable.
 - The earlier "560 MB log of longjmp spam" was one runaway process (job 12487777), since removed. One-node runs must use `timeout --signal=KILL` + redirect to file; stdout block-buffering hides progress otherwise.
 - Patch fixes folded back into `oneccl_initialize_topology.patch`: `@tsl//tsl/platform:numbers`, drop nonexistent `@com_google_absl//absl/strings:str_join`, and `CliqueIds clique_ids; clique_ids.Add(CliqueId(id_str));`.
 - Net: do **not** merge or ship this as a working multi-node path yet. Use mpi4jax/oneccl4jax. The patch remains a starting point for upstream work or a private rebuild with deeper debugging.
+
+## 2026-12-14 root cause and closure (jobs 12487848–12487893)
+
+**Root cause, isolated with native oneCCL controls:** oneCCL cannot create
+communicators for multiple local devices within one process. A native oneCCL
+2021.15.2 program using the same clique shape XLA builds (one communicator of
+size `nodes * ndev`, each local device on its own thread) passes at 1 device per
+process and hangs at 2+ devices per process (job 12487856, host pair
+x1921c1s0b0n0/x1921c1s1b0n0). `MPI_Init_thread(..., MPI_THREAD_MULTIPLE, ...)`
+does not fix it (job 12487859). XLA's oneAPI backend creates exactly one
+communicator per local device in a thread pool, so it triggers the same hang for
+every topology (1, 2, 4, 6, 8, 12 devices/rank; jobs 12487816/12487845–12487847).
+Native oneCCL 2021.15.2 allgather/allreduce without JAX works cross-node at
+1 device/process (job 12487848), so the fabric and CXI are not the problem.
+
+**Track B result (rebuild against oneCCL 2021.15.2): not viable.** oneCCL
+2021.15.2 has no C API (`onecclAllReduce`, `onecclCommInitRankConfig`, ... are
+absent from `libccl.so.1` and from the 2021.15.2 source tag; those were added in
+the 2022.0.0 v2 C API). XLA's `oneccl_collectives`/`oneccl_communicator` require
+the C API, so a plugin rebuilt against 2021.15.2 cannot compile. The plugin
+therefore stays on oneCCL 2022.x, whose multi-local-device communicator path is
+the buggy one. No further rebuild is warranted for this failure.
+
+**Track A result (oneccl4jax per-rank GPU binding): works.** `oneccl4jax.cc` now
+computes a node-local rank with `MPI_Comm_split_type` and binds its one private
+communicator to `devices[local_rank % visible_gpus]`; `ONECCL4JAX_LOCAL_RANK`
+can override it, and `oneccl4jax_rank_wrapper.sh` sets `ZE_AFFINITY_MASK` for
+Intel MPI (which exports no local-rank variable). With one MPI rank per PVC tile
+(24 ranks / 24 GPUs across 2 nodes), all 24 rank-local result files report `True`
+for f32/f16/bf16 allreduce, allgather, reduce_scatter, and broadcast (job
+12487902, `oneccl_verify_order.py`: constant per-rank inputs so reductions are
+order-independent). Before this, the shim used one rank/GPU on a node and every
+rank collided on GPU 0.
+
+**Exit/teardown caveat:** at 24 ranks a rank can finish all collectives and
+write `True` yet `mpiexec` still exits 255 (jobs 12487886/12487889/12487902/12487903).
+Rank 6 is the usual holdout in the logs; per-rank child-exit diagnostics did not
+isolate a shim defect, and job 12487907 (24-rank benchmark) exits 0 with every
+collective correct. Treat 255 from the verify launcher as a launcher/teardown
+quirk, not evidence of bad collectives: the rank-local result files are the
+authoritative signal and all 24 are `True`. `oneccl_run.py` forces `os._exit()`
+after the test to avoid Python's MPI/oneCCL finalization path.
+
+Net: the original "clique id callback" error is one problem, and the multi-local-
+device oneCCL hang is the deeper one. The patched plugin still does not work
+multi-node and should not be shipped. The supported multi-node path is the FFI
+shim with one rank per GPU.
