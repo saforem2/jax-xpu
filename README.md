@@ -230,7 +230,11 @@ XLA does. Native oneCCL controls reproduce the hang without XLA (jobs
 2 (the FFI shim) is the working path, with one MPI rank per GPU. See
 `PLUGIN_REBUILD.md` for the full evidence and `UPSTREAM.md` for filing status.
 
-Upstream status (checked 2026-12-11): no multi-node oneCCL support in `openxla/xla`; PyPI `jax-oneapi-pjrt` latest is 0.12.1 (2026-11-21); mpi4jax still host-stages on XPU. The Intel extension does not document multi-host collectives.
+Upstream status (updated 2026-12-14): `openxla/xla#55322` (clique-id
+bootstrap), `uxlfoundation/oneCCL#249` (multi-local-device hang), and
+`jax-ml/jax#43460` (bf16 SPIR-V) are open; `mpi4jax/mpi4jax#345` is open for
+XPU USM staging. PyPI `jax-oneapi-pjrt` latest is 0.12.1 (2026-11-21); the
+Intel extension does not document multi-host collectives.
 
 ## oneCCL FFI shim — working (Sunspot, 2026-12-11)
 
