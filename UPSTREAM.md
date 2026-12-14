@@ -45,9 +45,14 @@ and `AURORA.md`; job IDs below are on ALCF Sunspot unless noted.
   oneCCL 2022.1.2/2022.2.3 through PyTorch/XCCL; ours uses 2021.15.2 and one
   process per node with all tiles visible (comment `7708353615`).
 
-## Needs a clean reproducer before filing
+## Filed or under review
 
-### mpi4jax XPU staging
+### mpi4jax/mpi4jax#345 — XPU USM staging
+
+- State: **open PR**, filed 2026-12-14 by `saforem2`:
+  https://github.com/mpi4jax/mpi4jax/pull/345
+- Branch: `saforem2:xpu-usm-staging` at `ed834ac`, based on `mpi4jax/mpi4jax`
+  `main` at `64ddc78`.
 
 `mpi4jax-xpu-usm-staging.patch` fixes two real problems in the current XPU
 path: XLA buffers are USM in the XLA stream's context, and Cray CXI cannot
@@ -69,6 +74,8 @@ not a throughput path.
   Host-created bf16 arrays through `jnp.array(...)` and f32 pass. Evidence:
   job 12487962 (separate process per op; the first failure aborts with RC=11).
 - This is independent of oneCCL and not a `oneccl4jax` defect.
+
+## Needs a clean reproducer before filing
 
 ### Python finalization hang
 
