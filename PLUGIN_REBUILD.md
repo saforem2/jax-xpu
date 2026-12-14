@@ -62,9 +62,10 @@ Patch applicability (target: pristine `97b8433b`):
 - It does **not** apply to a tree where it is already applied (expected).
 - JAX's `wsl_vmm_large_allocations.patch` is already upstream at this revision; nothing to stack.
 
-## 3. Does it fix the observed failure? (analysis, not yet run)
+## 3. Does it fix the observed failure? (analysis before the hardware run)
 
-Yes, by construction:
+For the clique-id error, yes, by construction. For multi-node collectives, no:
+the build/test below shows a second, independent oneCCL failure.
 - Root cause of the Sunspot failure (job 12487685): `oneccl_collectives.cc` had no
   `InitializeTopology` override, so `gpu_executable_run_options->clique_id_callback()` stayed empty
   for cross-process cliques → `collective_cliques.cc` hit the `!gpu_key.is_local()` branch →
@@ -186,7 +187,7 @@ in §4. The patch itself is ready and verified applicable.
 - 2-node with the same IGC swap (job 12487813): stock venv still fails with `clique id callback must be passed via execution params` (expected, unpatched); rebuilt venv gets past clique-id setup and fails later in `RendezvousAfterInitialization` ("thunk initialization completion ... only 11 of 12 arrived", one rank aborted). So: IGC fixes the local collective; cross-process rendezvous is a separate, remaining bug in the patched path.
 - Stock wheel + new IGC, 1-node: hangs (killed at 120s, RC=137) — so new IGC alone does not rescue the stock build; the clique-id patch is still required for any cross-process case.
 - Aurora (jobs 9197125/9197137 `debug`, 9197240 `debug-scaling`): `mpi4jax` mode aborts with `FI_PROVIDER=cxi -> fi_getinfo() No data available` because the Aurora venv's vendored `libfabric.so.1` is a 462 KB stub-like build; `/opt/cray/libfabric/2.3.1/lib64` must precede it. `psum` fails with the expected clique-id error on the stock wheel; `init`/`info` are fine. Job 9202878 re-tests all four modes with the Cray libfabric path.
-- PR #1 (docs) carries the bisect + rebuild outcome; it does not contain a working multi-node fix. Issue: openxla/xla#55322.
+- PR #1 carries the bisect + rebuild outcome and the working `oneccl4jax` path. It does not contain a working multi-node fix for the PJRT plugin itself. Issue: openxla/xla#55322.
 - Aurora debug job 9202878 (`debug` queue, Cray libfabric first on `LD_LIBRARY_PATH`): `info` and `init` pass (global=24, local=12), `mpi4jax` fails with `NotImplementedError: MLIR translation rule for primitive 'allreduce_mpi' not found for platform oneapi` (mpi4jax has no oneapi registration at all), `psum` fails with the same clique-id error as Sunspot. Aurora `debug-scaling` (9197240) is no longer useful; it only re-confirmed the stock-wheel failure.
 - `TENSORFLOW_USE_SYCL` IS defined when building the plugin (`aquery` on `//xla/service/gpu:ccl_collective_thunks` lists `-DTENSORFLOW_USE_SYCL` and `-DXLA_ENABLE_ONECCL`), so `GetNcclCliqueIdCallback` is compiled in; the rebuilt plugin's clique-id path is live but cross-node rendezvous still never completes.
 - Rebuilt plugin 2-node sweep with new IGC (job 12487816): with `ZE_AFFINITY_MASK` restricted to 4, 6, 8, and 12 local devices the result is identical -- `distributed.initialize` succeeds, `psum` hangs, exactly one local thread per node never reaches the rendezvous ("only N-1 of N arrived"), and at 8 devices the GPU faults (`Segmentation fault from GPU ... access: Atomic, level: PML4`). Failure is independent of device count and points at the cross-node collective path, not XLA scheduling.
@@ -199,15 +200,18 @@ in §4. The patch itself is ready and verified applicable.
 
 ## 2026-12-14 root cause and closure (jobs 12487848–12487893)
 
-**Root cause, isolated with native oneCCL controls:** oneCCL cannot create
-communicators for multiple local devices within one process. A native oneCCL
-2021.15.2 program using the same clique shape XLA builds (one communicator of
-size `nodes * ndev`, each local device on its own thread) passes at 1 device per
-process and hangs at 2+ devices per process (job 12487856, host pair
-x1921c1s0b0n0/x1921c1s1b0n0). `MPI_Init_thread(..., MPI_THREAD_MULTIPLE, ...)`
+**Root cause, isolated with native oneCCL controls:** oneCCL 2021.15.2 cannot
+create communicators for multiple local devices within one process. A native
+oneCCL program using the same clique shape XLA builds (one communicator of size
+`nodes * ndev`, created sequentially on one thread) passes at 1 device per
+process and hangs in the communicator-creation loop at 2+ devices per process
+(job 12487856, hosts `x1921c1s2b0n0`/`x1921c1s3b0n0`). The 2+ device logs stop
+before the "all communicators created" print, so this is not a collective-use
+or thread-concurrency failure. `MPI_Init_thread(..., MPI_THREAD_MULTIPLE, ...)`
 does not fix it (job 12487859). XLA's oneAPI backend creates exactly one
-communicator per local device in a thread pool, so it triggers the same hang for
-every topology (1, 2, 4, 6, 8, 12 devices/rank; jobs 12487816/12487845–12487847).
+communicator per local device, so it triggers the same failure for every
+topology (1, 2, 4, 6, 8, 12 devices/rank; jobs 12487816/12487845–12487847).
+Reproducer: `native_oneccl_clique.cpp` + `native_oneccl_clique.pbs`.
 Native oneCCL 2021.15.2 allgather/allreduce without JAX works cross-node at
 1 device/process (job 12487848), so the fabric and CXI are not the problem.
 
@@ -253,3 +257,12 @@ jax/jaxlib 0.12.1, oneAPI 2025.1 ABI) and Cray libfabric 2.3.1:
 allgather, reduce_scatter and broadcast (24 `RESULT PASS`, 0 `RESULT FAIL`).
 This is the same verified result as Sunspot job 12487902. Reproduction script:
 `aurora_oneccl_verify.pbs`.
+
+## Upstream filing
+
+See `UPSTREAM.md` for the current filing map. In short:
+`openxla/xla#55322` is filed and needs an update with the native-control
+result; the native multi-local-device oneCCL report is ready to file and is
+distinct from `uxlfoundation/oneCCL#225` (concurrent communicator creation);
+mpi4jax, bf16 SPIR-V, and Python-finalization reports need their own clean
+reproducers before filing.

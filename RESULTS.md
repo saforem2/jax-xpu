@@ -3,11 +3,12 @@
 Date: 2026-12-12. Machine: Sunspot (2 nodes, PVC), Intel MPI 2021.18, oneCCL 2021.15.2, jax 0.12.1 (jax-oneapi-0.12.1 venv), `ZE_FLAT_DEVICE_HIERARCHY=FLAT`.
 
 Topology for the dtype/bench tables below: **2 MPI ranks, one per node, one GPU per rank** (2 GPUs total).
-Native oneCCL controls (jobs 12487856/12487859) show oneCCL hangs when a process creates
-communicators for multiple local devices. Per-rank GPU binding in `oneccl4jax.cc`
-(`MPI_Comm_split_type`, optional `ONECCL4JAX_LOCAL_RANK` override) fixes that; the
-24-rank/24-GPU verification is in the next section. The dtype tables are retained
-as the original 2-GPU baseline, not a 24-GPU measurement.
+Native oneCCL controls (jobs 12487856/12487859) show oneCCL hangs while a
+process creates communicators for multiple local devices, before any collective
+runs. Per-rank GPU binding in `oneccl4jax.cc` (`MPI_Comm_split_type`, optional
+`ONECCL4JAX_LOCAL_RANK` override) avoids that by keeping one communicator per
+process; the 24-rank/24-GPU verification is in the next section. The dtype
+tables are retained as the original 2-GPU baseline, not a 24-GPU measurement.
 
 ## 24-rank / 24-GPU verification (2026-12-14, jobs 12487902/12487907)
 
