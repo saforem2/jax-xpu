@@ -12,14 +12,15 @@ and `AURORA.md`; job IDs below are on ALCF Sunspot unless noted.
 - Scope: the missing clique-id callback for multi-process oneCCL cliques.
 - Local patch: `oneccl_initialize_topology.patch`. It builds and removes the
   callback error, but it is **not a complete multi-node fix**.
-- Needed update: report the native oneCCL multi-local-device control, the
-  successful `oneccl4jax` workaround, and the fact that the patch alone still
-  hangs. Do not present the patch as sufficient.
+- Update posted 2026-12-14: native-control result, successful `oneccl4jax`
+  workaround, and the fact that the patch alone still hangs
+  (comment `7708323641`). Cross-linked to the oneCCL report below
+  (comment `7708336625`).
 
-## Ready to file
+### uxlfoundation/oneCCL#249 — sequential multi-local-device communicator creation hangs
 
-### uxlfoundation/oneCCL — sequential multi-local-device communicator creation hangs
-
+- State: **open**, filed 2026-12-14 by `saforem2`:
+  https://github.com/uxlfoundation/oneCCL/issues/249
 - Not a duplicate of `uxlfoundation/oneCCL#225`. That issue covers
   **concurrent** communicator creation from several threads and fails with
   `zesFabricPortGetConfig` / `pthread_create EINVAL` / SIGSEGV. Our reproducer
@@ -39,6 +40,10 @@ and `AURORA.md`; job IDs below are on ALCF Sunspot unless noted.
   Aurora.
 - Do not include the separate Python-finalization hang in this report; that
   needs its own isolation.
+- Cross-linked to `openxla/xla#55322` (comment `7708336517`). Related but
+  distinct: `uxlfoundation/oneCCL#248` uses one visible GPU per process with
+  oneCCL 2022.1.2/2022.2.3 through PyTorch/XCCL; ours uses 2021.15.2 and one
+  process per node with all tiles visible (comment `7708353615`).
 
 ## Needs a clean reproducer before filing
 
@@ -53,14 +58,15 @@ a local mpi4jax tree. Rebase it on current `mpi4jax/mpi4jax` main and run its
 tests before opening a PR. File the PR with the patch and the measured
 correctness/throughput caveat (host-staged, ~8 ms fixed cost per call).
 
-### JAX oneAPI bf16 SPIR-V ingest
+### jax-ml/jax#43460 — oneAPI bf16 ops fail SPIR-V ingest
 
-`jnp.full(..., dtype=jnp.bfloat16)` can emit `SPV_KHR_bfloat16`, which this
-plugin's SPIR-V ingest rejects; constructing the same values through NumPy and
-`jnp.array(...)` avoids it. Evidence: jobs 12487686/12487734 versus
-12487732/12487735. This is independent of oneCCL, but it needs a minimal
-one-device JAX reproducer and a check against current `jax-ml/jax` before
-filing. It is not a `oneccl4jax` defect.
+- State: **open**, filed 2026-12-14 by `saforem2`:
+  https://github.com/jax-ml/jax/issues/43460
+- `jnp.full`, `jnp.ones`, `jnp.zeros`, `jnp.arange` and bf16 elementwise add
+  all emit `SPV_KHR_bfloat16`, which `jax-oneapi-pjrt` 0.12.1 rejects.
+  Host-created bf16 arrays through `jnp.array(...)` and f32 pass. Evidence:
+  job 12487962 (separate process per op; the first failure aborts with RC=11).
+- This is independent of oneCCL and not a `oneccl4jax` defect.
 
 ### Python finalization hang
 
