@@ -53,10 +53,12 @@ and `AURORA.md`; job IDs below are on ALCF Sunspot unless noted.
 path: XLA buffers are USM in the XLA stream's context, and Cray CXI cannot
 consume USM-host registrations. The patch takes the queue from
 `PlatformStream<sycl::queue*>` and stages device -> USM host -> `malloc` -> MPI.
-It is verified on Sunspot (jobs 12487501/12487552), but it was developed against
-a local mpi4jax tree. Rebase it on current `mpi4jax/mpi4jax` main and run its
-tests before opening a PR. File the PR with the patch and the measured
-correctness/throughput caveat (host-staged, ~8 ms fixed cost per call).
+It applies cleanly to `mpi4jax/mpi4jax` `main` at `64ddc78`, builds the XPU
+extension, and passes the full two-node collective suite (allreduce,
+allgather, alltoall, bcast, gather, scatter, reduce, scan, send/recv,
+sendrecv, barrier, eager + jit where applicable): both ranks `RESULT PASS`,
+job 12487975. PR draft: `upstream/03-mpi4jax-pr.md`. The path is host-staged,
+not a throughput path.
 
 ### jax-ml/jax#43460 — oneAPI bf16 ops fail SPIR-V ingest
 
