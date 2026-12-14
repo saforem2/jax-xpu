@@ -25,6 +25,9 @@ cp -f "$ONECCL/oneccl-2021.15.2.data/data/lib/"libccl.so* "$ONECCL/lib/"
 ln -sf libccl.so.1 "$ONECCL/lib/libccl.so"
 ls -la "$ONECCL/include/oneapi/ccl.hpp" "$ONECCL/lib/libccl.so"
 
+cp -f "$WORK/oneccl4jax.cc" "$WORK/oneccl4jax.py" "$WORK/oneccl_run.py" \
+      "$WORK/oneccl_verify_order.py" "$WORK/oneccl_verify_ranklog.py" \
+      "$WORK/oneccl4jax_rank_wrapper.sh" "$WORK/"
 cd "$WORK"
 export ZE_FLAT_DEVICE_HIERARCHY=FLAT PYTHONUNBUFFERED=1
 export LD_LIBRARY_PATH=$ONECCL/lib:$MPI/lib:/opt/cray/libfabric/2.3.1/lib64:/opt/aurora/26.26.0/oneapi/umf/1.0/lib:$V/lib
