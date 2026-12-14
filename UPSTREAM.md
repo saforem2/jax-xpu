@@ -62,7 +62,7 @@ It applies cleanly to `mpi4jax/mpi4jax` `main` at `64ddc78`, builds the XPU
 extension, and passes the full two-node collective suite (allreduce,
 allgather, alltoall, bcast, gather, scatter, reduce, scan, send/recv,
 sendrecv, barrier, eager + jit where applicable): both ranks `RESULT PASS`,
-job 12487975. PR draft: `upstream/03-mpi4jax-pr.md`. The path is host-staged,
+job 12487975. PR body: `upstream/03-mpi4jax-pr.md`. The path is host-staged,
 not a throughput path.
 
 ### jax-ml/jax#43460 — oneAPI bf16 ops fail SPIR-V ingest

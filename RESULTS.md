@@ -1,6 +1,6 @@
 # oneccl4jax dtype widening (f32/f16/bf16) — RESULTS
 
-Date: 2026-12-12. Machine: Sunspot (2 nodes, PVC), Intel MPI 2021.18, oneCCL 2021.15.2, jax 0.12.1 (jax-oneapi-0.12.1 venv), `ZE_FLAT_DEVICE_HIERARCHY=FLAT`.
+Date: 2026-12-12 (updated 2026-12-14 with the 24-rank and Aurora runs). Machine: Sunspot (2 nodes, PVC), Intel MPI 2021.18, oneCCL 2021.15.2, jax 0.12.1 (jax-oneapi-0.12.1 venv), `ZE_FLAT_DEVICE_HIERARCHY=FLAT`.
 
 Topology for the dtype/bench tables below: **2 MPI ranks, one per node, one GPU per rank** (2 GPUs total).
 Native oneCCL controls (jobs 12487856/12487859) show oneCCL hangs while a
@@ -17,8 +17,9 @@ patched `oneccl4jax.cc` (`_oneccl4jax_localrank.so`). All 24 rank-local result f
 report `True` for f32/f16/bf16 allreduce, allgather, reduce_scatter and broadcast,
 using `oneccl_verify_order.py` (constant per-rank inputs so reductions are
 order-independent). The per-rank result files are authoritative: the verify
-launcher can still exit 255 at teardown (one rank hangs after all collectives),
-while the 24-rank benchmark job 12487907 exits 0. An earlier failure of that test at 24 ranks was a harness bug
+launcher can still exit 255 at teardown (one rank hangs after all collectives);
+PBS still reports `Exit_status=0` for jobs 12487902/12487907 while the internal
+leader sees RC=255 (teardown hang). An earlier failure of that test at 24 ranks was a harness bug
 (64 elements is not divisible by 24), not a collective failure. Original
 `oneccl_verify.py` at 24 ranks also completes; its f16/bf16 reduction comparisons
 are order-sensitive, so it prints FAIL even though `allreduce[f32]`,
@@ -68,6 +69,9 @@ libfabric 2.3.1 first on `LD_LIBRARY_PATH`:
 Aurora now has the same verified 24-GPU `oneccl4jax` result as Sunspot. The
 `aurora_oneccl_verify.pbs` script is in the repo; `LD_LIBRARY_PATH` must keep
 `/opt/aurora/26.26.0/oneapi/compiler/2025.3/lib` off the path (see `AURORA.md`).
+The bf16 SPIR-V report (`jax-ml/jax#43460`) rests on Sunspot evidence
+(job 12487962) only; the Aurora bf16 probe job (9203481) was cancelled before
+start and produced no result.
 
 The 24-rank run also exposed a finalization issue, isolated in job 12487916:
 after all collectives complete, ordinary Python exit hangs (RC=255 with 21-22 of

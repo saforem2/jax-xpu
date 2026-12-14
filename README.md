@@ -7,7 +7,7 @@ Sunspot/Aurora. Three paths have been measured; the recommended multi-node path 
 
 | Path | Single node | Multi-node | Status |
 |---|---|---|---|
-| **`oneccl4jax`** (XLA FFI → oneCCL 2021.15.2), `f32`/`f16`/`bf16` | ✅ | ✅ verified 2026-12-11/12, jobs 12487654 ff., 12487732 | **supported multi-node path** |
+| **`oneccl4jax`** (XLA FFI → oneCCL 2021.15.2), `f32`/`f16`/`bf16` | ✅ | ✅ verified 2026-12-11/14 (Sunspot 12487654 ff./12487732; 24-GPU jobs 12487902/12487907; Aurora 9203275) | **supported multi-node path** |
 | `mpi4jax` + PJRT single-node plugin + Intel MPI | ✅ | ✅ correct (jobs 12487501/12487552) but host-staged, ~8 ms/call fixed cost — correctness only, not throughput | fallback |
 | `jax`/`jax-oneapi-pjrt` 0.12.1 PJRT plugin collectives | ✅ 12 tiles | ❌ missing clique-id callback in the stock plugin; the `InitializeTopology` rebuild fixes that but then hangs in oneCCL multi-local-device communicator creation | not working |
 
@@ -157,9 +157,9 @@ against the 2021.15.2 wheel and run 24 ranks / 24 GPUs (job 9203275, 24/24
 - `probe_nodes.py` — device/visibility probe
 - `oneccl4jax.{cc,py}` — XLA FFI → oneCCL shim (`SYCL` platform, `api_version=1`); `oneccl_verify.py`, `bench_oneccl4jax.py` (`--impl oneccl4jax|mpi4jax`), `build_oneccl4jax.pbs`
 - `oneccl4jax_example.py`, `oneccl4jax_example.pbs` — minimal 2-node allreduce example (supported multi-node path); `oneccl_verify.{py,pbs}` — full f32/f16/bf16 correctness check
-- `AURORA.md` — Aurora `tpp.c:83` root cause + working env; `RESULTS.md` — 2026-12-12 dtype/bench tables
+- `AURORA.md` — Aurora `tpp.c:83` root cause + working env; `RESULTS.md` — dtype/bench tables (2026-12-12/14)
 - `PLUGIN_REBUILD.md`, `oneccl_initialize_topology.patch`, `probe_env.{py,pbs}` — plugin rebuild evidence; the patch builds and fixes the clique-id error but does not fix multi-node collectives
-- `UPSTREAM.md` — upstream filing map, including what is filed, ready, or still needs a reproducer
+- `UPSTREAM.md` — upstream filing map: filed/open issues (xla#55322, oneCCL#249, jax#43460), mpi4jax PR #345, and what still needs a reproducer
 - `native_oneccl_clique.cpp`, `native_oneccl_clique_mt.cpp`, `native_oneccl_clique.pbs` — native oneCCL control (no JAX/XLA) for the multi-local-device communicator-creation hang
 - `mpi4jax-xpu-usm-staging.patch` — the local mpi4jax patch (USM staging via XLA-provided `sycl::queue`, MPI-facing buffers staged through malloc so Cray CXI never sees pinned USM)
 
@@ -316,4 +316,4 @@ patch is a useful upstream starting point, not a working multi-node fix.
 
 See `AURORA.md` for the Aurora env findings, `RESULTS.md` for the dtype/bench
 tables, `PLUGIN_REBUILD.md` for the plugin rebuild evidence, and `UPSTREAM.md`
-for what has been filed and what still needs a reproducer.
+for what is filed and what still needs a reproducer.

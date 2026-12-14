@@ -191,8 +191,8 @@ in §4. The patch itself is ready and verified applicable.
 - Aurora debug job 9202878 (`debug` queue, Cray libfabric first on `LD_LIBRARY_PATH`): `info` and `init` pass (global=24, local=12), `mpi4jax` fails with `NotImplementedError: MLIR translation rule for primitive 'allreduce_mpi' not found for platform oneapi` (mpi4jax has no oneapi registration at all), `psum` fails with the same clique-id error as Sunspot. Aurora `debug-scaling` (9197240) is no longer useful; it only re-confirmed the stock-wheel failure.
 - `TENSORFLOW_USE_SYCL` IS defined when building the plugin (`aquery` on `//xla/service/gpu:ccl_collective_thunks` lists `-DTENSORFLOW_USE_SYCL` and `-DXLA_ENABLE_ONECCL`), so `GetNcclCliqueIdCallback` is compiled in; the rebuilt plugin's clique-id path is live but cross-node rendezvous still never completes.
 - Rebuilt plugin 2-node sweep with new IGC (job 12487816): with `ZE_AFFINITY_MASK` restricted to 4, 6, 8, and 12 local devices the result is identical -- `distributed.initialize` succeeds, `psum` hangs, exactly one local thread per node never reaches the rendezvous ("only N-1 of N arrived"), and at 8 devices the GPU faults (`Segmentation fault from GPU ... access: Atomic, level: PML4`). Failure is independent of device count and points at the cross-node collective path, not XLA scheduling.
-- Plugin statically links oneCCL 2022.0.0; `libnccl` is absent. `oneccl4jax` (the working path from job 12487732) uses PyPI oneCCL 2021.15.2. The plugin's `CCL_ATL_TRANSPORT`/`FI_PROVIDER` interaction has not been tested yet (job 12487818).
-- CCL transport sweep (job 12487818, 2 nodes x 4 GPUs, patched plugin + new IGC): `CCL_ATL_TRANSPORT=ofi|ofi+rxm` -> always exactly one local thread short of the rendezvous; `=mpi` or `+I_MPI_FABRICS=shm:ofi` -> GPU `0x0 Atomic` page fault / `IGC: Internal Compiler Error`; `=shm` is rejected (`expected values: ofi, mpi`) and the run dies on `onecclGetUniqueId` / `CCL_ATL_TRANSPORT` parse; `FI_PROVIDER=efa` hangs and is killed at the 100 s timeout. Conclusion: the failure is in the plugin's oneCCL integration itself, not in transport selection or XLA's clique-id callback. The working path remains the `oneccl4jax` FFI shim (PyPI oneCCL 2021.15.2), which is what `RESULTS.md` already recommends.
+- Plugin statically links oneCCL 2022.0.0; `libnccl` is absent. `oneccl4jax` (the working path from job 12487732) uses PyPI oneCCL 2021.15.2.
+- CCL transport sweep (job 12487818, 2 nodes x 4 GPUs, patched plugin + new IGC; run after the line above was first drafted): `CCL_ATL_TRANSPORT=ofi|ofi+rxm` -> always exactly one local thread short of the rendezvous; `=mpi` or `+I_MPI_FABRICS=shm:ofi` -> GPU `0x0 Atomic` page fault / `IGC: Internal Compiler Error`; `=shm` is rejected (`expected values: ofi, mpi`) and the run dies on `onecclGetUniqueId` / `CCL_ATL_TRANSPORT` parse; `FI_PROVIDER=efa` hangs and is killed at the 100 s timeout. Conclusion: the failure is in the plugin's oneCCL integration itself, not in transport selection or XLA's clique-id callback. The working path remains the `oneccl4jax` FFI shim (PyPI oneCCL 2021.15.2), which is what `RESULTS.md` already recommends.
 - Single-node `psum` over the 12 local devices reproduces the same failure mode: oneCCL aborts inside IGC with "The program was built for 12 devices" / "IGC: Internal Compiler Error" (job 12487770 for the rebuilt venv; stock `jax-oneapi-0.12.1` control job 12487781 hung in the same spot and was killed at the 150 s cap). So the 2-node failure is NOT specific to cross-node cliques or to the `InitializeTopology` patch - the SYCL/oneCCL stack cannot compile its kernels for PVC on this node at all in this configuration. Treat the rebuild as unverified, not as a working fix.
 - The earlier "560 MB log of longjmp spam" was one runaway process (job 12487777), since removed. One-node runs must use `timeout --signal=KILL` + redirect to file; stdout block-buffering hides progress otherwise.
 - Patch fixes folded back into `oneccl_initialize_topology.patch`: `@tsl//tsl/platform:numbers`, drop nonexistent `@com_google_absl//absl/strings:str_join`, and `CliqueIds clique_ids; clique_ids.Add(CliqueId(id_str));`.
@@ -234,10 +234,10 @@ for f32/f16/bf16 allreduce, allgather, reduce_scatter, and broadcast (job
 order-independent). Before this, the shim used one rank/GPU on a node and every
 rank collided on GPU 0.
 
-**Exit/teardown caveat (isolated, job 12487916):** at 24 ranks the collectives
-complete on all ranks, but ordinary Python process exit hangs in MPI/XLA/oneCCL
+**Exit/teardown caveat (isolated, job 12487916):** at 24 ranks the collectives complete on all ranks, but ordinary Python process exit hangs in MPI/XLA/oneCCL
 finalization: `normal` exit -> `mpiexec` RC=255 with only 21-22 of 24 ranks
-printing; forcing `os._exit(0)` -> RC=0 with all 24 ranks. A mode that imports
+printing (PBS still reports `Exit_status=0` for 12487902/12487907 even though the
+internal launcher sees RC=255); forcing `os._exit(0)` -> RC=0 with all 24 ranks. A mode that imports
 the shim and calls one collective behaves the same way, so this is finalization,
 not a collective defect; the 24-rank benchmark (job 12487907) exits 0 and every
 collective is correct. `oneccl_run.py` therefore forces `os._exit()` after the
@@ -260,9 +260,11 @@ This is the same verified result as Sunspot job 12487902. Reproduction script:
 
 ## Upstream filing
 
-See `UPSTREAM.md` for the current filing map. In short:
-`openxla/xla#55322` is filed and needs an update with the native-control
-result; the native multi-local-device oneCCL report is ready to file and is
-distinct from `uxlfoundation/oneCCL#225` (concurrent communicator creation);
-mpi4jax, bf16 SPIR-V, and Python-finalization reports need their own clean
-reproducers before filing.
+Filed as of 2026-12-14 — see `UPSTREAM.md` for the full map:
+
+- `openxla/xla#55322` (clique-id bootstrap): updated with the native-control result.
+- `uxlfoundation/oneCCL#249`: sequential multi-local-device communicator-creation hang; distinct from `#225` (concurrent creation) and from `#248` (one-visible-GPU-per-process with torch/XCCL). Comment `7708336517`.
+- `jax-ml/jax#43460`: bf16 ops fail SPIR-V ingest on `jax-oneapi-pjrt` 0.12.1 (Sunspot evidence only; Aurora confirmation was not obtained).
+- `mpi4jax/mpi4jax#345`: XPU USM staging PR (`saforem2:xpu-usm-staging`), verified on Sunspot job 12487975.
+
+Still unfiled: the Python finalization hang (needs its own isolation first).
