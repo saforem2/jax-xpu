@@ -51,11 +51,12 @@ One rank per PVC tile, 12 ranks/node, 24 ranks total, f32, 20 iterations after
 Single-run 24-GPU numbers; not directly comparable to the 2-GPU baseline above
 (different rank count and collective trees).
 
-The 24-rank run also exposed a teardown issue: a rank can finish all collectives
-and then hang on exit because the shim intentionally leaks its communicator/KVS
-to avoid static-teardown ordering crashes. `oneccl_run.py` uses `os._exit()` after
-the test script to avoid that; production launchers should call `MPI_Finalize()`
-before exit (or use the same forced-exit pattern) until the teardown path is fixed.
+The 24-rank run also exposed a finalization issue, isolated in job 12487916:
+after all collectives complete, ordinary Python exit hangs (RC=255 with 21-22 of
+24 ranks), while `os._exit(0)` exits cleanly with all 24 ranks. `oneccl_run.py`
+forces that path; production launchers should use `os._exit()` after their
+collectives (or fix the MPI/oneCCL teardown path) rather than relying on normal
+interpreter shutdown.
 
 ## Summary
 

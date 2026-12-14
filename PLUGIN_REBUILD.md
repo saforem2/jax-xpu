@@ -230,14 +230,14 @@ for f32/f16/bf16 allreduce, allgather, reduce_scatter, and broadcast (job
 order-independent). Before this, the shim used one rank/GPU on a node and every
 rank collided on GPU 0.
 
-**Exit/teardown caveat:** at 24 ranks a rank can finish all collectives and
-write `True` yet `mpiexec` still exits 255 (jobs 12487886/12487889/12487902/12487903).
-Rank 6 is the usual holdout in the logs; per-rank child-exit diagnostics did not
-isolate a shim defect, and job 12487907 (24-rank benchmark) exits 0 with every
-collective correct. Treat 255 from the verify launcher as a launcher/teardown
-quirk, not evidence of bad collectives: the rank-local result files are the
-authoritative signal and all 24 are `True`. `oneccl_run.py` forces `os._exit()`
-after the test to avoid Python's MPI/oneCCL finalization path.
+**Exit/teardown caveat (isolated, job 12487916):** at 24 ranks the collectives
+complete on all ranks, but ordinary Python process exit hangs in MPI/XLA/oneCCL
+finalization: `normal` exit -> `mpiexec` RC=255 with only 21-22 of 24 ranks
+printing; forcing `os._exit(0)` -> RC=0 with all 24 ranks. A mode that imports
+the shim and calls one collective behaves the same way, so this is finalization,
+not a collective defect; the 24-rank benchmark (job 12487907) exits 0 and every
+collective is correct. `oneccl_run.py` therefore forces `os._exit()` after the
+test and the rank-local result files are the authoritative signal.
 
 Net: the original "clique id callback" error is one problem, and the multi-local-
 device oneCCL hang is the deeper one. The patched plugin still does not work
