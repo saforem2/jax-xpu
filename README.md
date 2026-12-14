@@ -25,8 +25,9 @@ control, jobs 12487856/12487859); that is also why XLA's native oneAPI multi-GPU
 path hangs. `oneccl4jax.cc` now binds each rank to its node-local GPU (MPI
 `MPI_Comm_split_type`, with `ONECCL4JAX_LOCAL_RANK` override), and
 `oneccl4jax_rank_wrapper.sh` sets `ZE_AFFINITY_MASK` for Intel MPI, which only
-exports a global rank. With that, `oneccl_verify_order.py` passes at 24 ranks /
-24 GPUs (2 nodes x 12), job 12487902.
+exports a global rank. With that, all 24 rank-local result files report `True`
+for `oneccl_verify_order.py` at 24 ranks / 24 GPUs (2 nodes x 12, job 12487902);
+`oneccl_run.py` supplies the required forced-exit path.
 
 ## What works (measured)
 
