@@ -26,8 +26,10 @@ path hangs. `oneccl4jax.cc` now binds each rank to its node-local GPU (MPI
 `MPI_Comm_split_type`, with `ONECCL4JAX_LOCAL_RANK` override), and
 `oneccl4jax_rank_wrapper.sh` sets `ZE_AFFINITY_MASK` for Intel MPI, which only
 exports a global rank. With that, all 24 rank-local result files report `True`
-for `oneccl_verify_order.py` at 24 ranks / 24 GPUs (2 nodes x 12, job 12487902);
-`oneccl_run.py` supplies the required forced-exit path.
+for `oneccl_verify_order.py` at 24 ranks / 24 GPUs (2 nodes x 12, job 12487902).
+The shim finalizes MPI at process exit itself (`atexit` registered only when it
+did the `MPI_Init_thread`); `oneccl_run.py`'s forced exit is now optional, and
+plain `sys.exit(0)` exits cleanly (job 12488025, 24/24 PASS, RC=0).
 
 ## What works (measured)
 
@@ -159,7 +161,7 @@ against the 2021.15.2 wheel and run 24 ranks / 24 GPUs (job 9203275, 24/24
 - `oneccl4jax_example.py`, `oneccl4jax_example.pbs` — minimal 2-node allreduce example (supported multi-node path); `oneccl_verify.{py,pbs}` — full f32/f16/bf16 correctness check
 - `AURORA.md` — Aurora `tpp.c:83` root cause + working env; `RESULTS.md` — dtype/bench tables (2026-12-12/14)
 - `PLUGIN_REBUILD.md`, `oneccl_initialize_topology.patch`, `probe_env.{py,pbs}` — plugin rebuild evidence; the patch builds and fixes the clique-id error but does not fix multi-node collectives
-- `UPSTREAM.md` — upstream filing map: filed/open issues (xla#55322, oneCCL#249, jax#43460), mpi4jax PR #345, and what still needs a reproducer
+- `UPSTREAM.md` — upstream filing map: xla#55322, oneCCL#249, jax#43460, mpi4jax PR #345 (all open, all by you), plus the finalization-hang post-mortem (resolved locally, not filed)
 - `native_oneccl_clique.cpp`, `native_oneccl_clique_mt.cpp`, `native_oneccl_clique.pbs` — native oneCCL control (no JAX/XLA) for the multi-local-device communicator-creation hang
 - `mpi4jax-xpu-usm-staging.patch` — the local mpi4jax patch (USM staging via XLA-provided `sycl::queue`, MPI-facing buffers staged through malloc so Cray CXI never sees pinned USM)
 
@@ -316,4 +318,4 @@ patch is a useful upstream starting point, not a working multi-node fix.
 
 See `AURORA.md` for the Aurora env findings, `RESULTS.md` for the dtype/bench
 tables, `PLUGIN_REBUILD.md` for the plugin rebuild evidence, and `UPSTREAM.md`
-for what is filed and what still needs a reproducer.
+for what is filed upstream and what was investigated but deliberately not filed.
