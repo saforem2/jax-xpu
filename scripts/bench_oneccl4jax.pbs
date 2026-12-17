@@ -1,0 +1,30 @@
+#!/bin/bash -l
+#PBS -N jax-oneccl4jax-bench
+#PBS -q workq
+#PBS -A datascience
+#PBS -l select=2
+#PBS -l walltime=00:20:00
+#PBS -l filesystems=home:tegu
+#PBS -j oe
+unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY ftp_proxy all_proxy ALL_PROXY
+unset HYDRA_BSTRAP_PROXY_ID HYDRA_PROXY_RETRY_COUNT ONECCL4JAX_LOCAL_RANK
+mapfile -t NODES < "$PBS_NODEFILE"
+
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+WORK=/home/foremans/jax-itex-bench
+mkdir -p "$WORK"
+cp -f "$ROOT/src/oneccl4jax.py" "$ROOT/bench/bench_oneccl4jax.py" "$ROOT/scripts/oneccl4jax_rank_wrapper.sh" "$WORK/"
+cp -f "$HERE/_oneccl4jax.so" "$WORK/_oneccl4jax.so"
+cd "$WORK" || exit 1
+
+export ZE_FLAT_DEVICE_HIERARCHY=FLAT PYTHONUNBUFFERED=1
+V=/home/foremans/venvs/jax-oneapi-0.12.1
+export LD_LIBRARY_PATH=/home/foremans/oneccl-2021.15.2:/opt/aurora/26.181.0/oneapi/mpi/latest/lib:/opt/cray/libfabric/2.7.0/lib64:$V/lib:$LD_LIBRARY_PATH
+
+# Default: 24 ranks (12 per node, one per PVC tile). Override N/PPN for smaller runs.
+N="${ONECCL4JAX_N:-24}"
+PPN="${ONECCL4JAX_PPN:-12}"
+ONECCL4JAX_PPN=$PPN timeout 900 /opt/aurora/26.181.0/oneapi/mpi/latest/bin/mpiexec \
+  -n "$N" -ppn "$PPN" -hosts "${NODES[0]},${NODES[1]}" \
+  ./oneccl4jax_rank_wrapper.sh $V/bin/python -u bench_oneccl4jax.py --dtypes "${DTYPES:-f32}"
+echo "EXIT=$?"

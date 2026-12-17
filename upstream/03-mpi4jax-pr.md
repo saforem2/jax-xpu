@@ -45,7 +45,7 @@ overhead per call.
 
 - This is a correctness fix for the current XPU lowering; it does not add
   device-direct MPI or oneCCL support.
-- The `mpi4jax_shim.py` used in our tests only registers the XPU lowerings
+- The `src/mpi4jax_shim.py` used in our tests only registers the XPU lowerings
   under the `oneapi` platform name used by the Intel plugin; it is not part of
   this patch.
 - The earlier host-staged numbers in `saforem2/jax-xpu` were measured with the

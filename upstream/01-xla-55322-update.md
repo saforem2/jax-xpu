@@ -8,7 +8,7 @@ local device, so it hits this on every multi-device/multi-process topology.
 
 ## Native oneCCL control (no JAX, XLA, or PJRT plugin)
 
-`native_oneccl_clique.cpp` (in `saforem2/jax-xpu`, PR #1) creates one
+`src/native_oneccl_clique.cpp` (in `saforem2/jax-xpu`, PR #1) creates one
 communicator per local device for a clique spanning 2 nodes, sequentially on one
 thread, then runs one allreduce per device. It uses the oneCCL 2021.15.2 C++
 API, Intel MPI, and one MPI rank per node.
