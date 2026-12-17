@@ -1,8 +1,9 @@
-# Upstream filing map (2026-12-14)
+# Upstream filing map (updated 2026-12-16)
 
-This file separates measured bugs from workarounds and from items that still
-need a clean reproducer. Evidence lives in `PLUGIN_REBUILD.md`, `RESULTS.md`,
-and `AURORA.md`; job IDs below are on ALCF Sunspot unless noted.
+Tracks what is filed upstream, what was investigated and deliberately not
+filed, and what remains a local workaround. Evidence lives in
+`PLUGIN_REBUILD.md`, `RESULTS.md`, and `AURORA.md`; job IDs below are on ALCF
+Sunspot unless noted.
 
 ## Filed
 
@@ -38,8 +39,9 @@ and `AURORA.md`; job IDs below are on ALCF Sunspot unless noted.
 - Workaround: one process per GPU, hence one communicator per process. This is
   what `oneccl4jax` does; it is verified at 24 ranks / 24 GPUs on Sunspot and
   Aurora.
-- Do not include the separate Python-finalization hang in this report; that
-  needs its own isolation.
+- The separate Python-finalization hang was isolated after this report was
+  drafted and is a local shim bug, fixed locally (see "Resolved — do not file"
+  below); it was never reported here.
 - Cross-linked to `openxla/xla#55322` (comment `7708336517`). Related but
   distinct: `uxlfoundation/oneCCL#248` uses one visible GPU per process with
   oneCCL 2022.1.2/2022.2.3 through PyTorch/XCCL; ours uses 2021.15.2 and one
@@ -52,13 +54,15 @@ and `AURORA.md`; job IDs below are on ALCF Sunspot unless noted.
 - State: **open PR**, filed 2026-12-14 by `saforem2`:
   https://github.com/mpi4jax/mpi4jax/pull/345
 - Branch: `saforem2:xpu-usm-staging` at `ed834ac`, based on `mpi4jax/mpi4jax`
-  `main` at `64ddc78`.
+  `main` at `64ddc78`; updated 2026-12-16 with a merge of `main` `740122c`
+  and removal of a stray debug block (branch tip `bb2187f`). No rebase;
+  mergeable, CI green.
 
 `mpi4jax-xpu-usm-staging.patch` fixes two real problems in the current XPU
 path: XLA buffers are USM in the XLA stream's context, and Cray CXI cannot
 consume USM-host registrations. The patch takes the queue from
 `PlatformStream<sycl::queue*>` and stages device -> USM host -> `malloc` -> MPI.
-It applies cleanly to `mpi4jax/mpi4jax` `main` at `64ddc78`, builds the XPU
+It applied cleanly to `mpi4jax/mpi4jax` `main` at `64ddc78` and applies cleanly to `740122c`; builds the XPU
 extension, and passes the full two-node collective suite (allreduce,
 allgather, alltoall, bcast, gather, scatter, reduce, scan, send/recv,
 sendrecv, barrier, eager + jit where applicable): both ranks `RESULT PASS`,

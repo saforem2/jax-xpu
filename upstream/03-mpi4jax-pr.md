@@ -2,9 +2,11 @@
 
 Target: https://github.com/mpi4jax/mpi4jax
 
-Verified against upstream `main` at `64ddc78529f2661f79509528561a679105e6fc2d`
-(2026-12-13). The patch applies cleanly and builds the XPU extension. The
-full two-node XPU collective suite passes with the patched package.
+Originally verified against upstream `main` at `64ddc78529f2661f79509528561a679105e6fc2d`
+(2026-12-13). The branch was merged forward to `740122c` on 2026-12-16 (merge
+commit `f16d00f`, no rebase) and a stray debug block was removed afterwards
+(`bb2187f`). The XPU bridge itself is unchanged by the merge. The full two-node
+XPU collective suite passes with the patched package.
 
 ## Title
 
