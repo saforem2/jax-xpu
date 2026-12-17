@@ -45,21 +45,15 @@ $CXX -O2 -shared -fPIC -std=c++17 -fsycl \
 [ -f _oneccl4jax.so ] || { echo "BUILD FAILED" >&2; exit 1; }
 echo "BUILD_OK"
 
-cat > mask_wrapper.sh <<'WRAP'
-#!/usr/bin/env bash
-set -uo pipefail
-ppn="${ONECCL4JAX_PPN:-1}"
-rank="${PMI_RANK:-${PMIX_RANK:-0}}"
-export ZE_AFFINITY_MASK=$(( rank % ppn ))
-exec "$@"
-WRAP
-chmod +x mask_wrapper.sh
-sync
+# Use the committed wrapper (already on stable storage); writing a fresh
+# executable here hits ETXTBSY on Lustre on some nodes.
+WRAPPER="$ROOT/scripts/oneccl4jax_rank_wrapper.sh"
+chmod +x "$WRAPPER"
 rm -f rank_*.result
 set +e
 ONECCL4JAX_PPN=12 timeout --signal=KILL 300 $MPI/bin/mpiexec \
   -n 24 -ppn 12 -hostfile "$PBS_NODEFILE" \
-  bash ./mask_wrapper.sh $V/bin/python -u oneccl_run.py oneccl_verify_ranklog.py \
+  bash "$WRAPPER" $V/bin/python -u oneccl_run.py oneccl_verify_ranklog.py \
   > ranklog24.log 2>&1
 rc=$?
 set -e
