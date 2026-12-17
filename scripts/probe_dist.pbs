@@ -6,8 +6,8 @@
 #PBS -l walltime=00:10:00
 #PBS -l filesystems=home:tegu
 #PBS -j oe
-cd "$(cd "$(dirname "$0")/.." && pwd)" || exit 1
-ROOT=$PWD
+ROOT="${PBS_O_WORKDIR:-$PWD}"  # PBS spools the script; cwd is the submit dir
+cd "$ROOT" || { echo "cannot cd to '$ROOT'" >&2; exit 1; }
 unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY ftp_proxy all_proxy ALL_PROXY
 unset HYDRA_BSTRAP_PROXY_ID
 export ZE_FLAT_DEVICE_HIERARCHY=FLAT

@@ -26,4 +26,4 @@ done
 echo "rank-detect host=$HOST key=$HOST_K"
 export MASTER_ADDR=${NODES[0]} MASTER_PORT=${MASTER_PORT:-29517} RANK LOCAL_RANK
 echo "host=$HOST RANK=$RANK WORLD_SIZE=$WORLD_SIZE MASTER_ADDR=$MASTER_ADDR nodes=${NODES[*]}"
-exec "$TPY" -u bench/bench_xpu.py --framework torch
+exec "$TPY" -u "$ROOT/bench/bench_xpu.py" --framework torch

@@ -7,6 +7,8 @@
 #PBS -l filesystems=home
 #PBS -l place=scatter
 #PBS -j oe
+ROOT="${PBS_O_WORKDIR:-$PWD}"  # PBS spools the script; cwd is the submit dir
+cd "$ROOT" || { echo "cannot cd to '$ROOT'" >&2; exit 1; }
 unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY ftp_proxy all_proxy ALL_PROXY HYDRA_BSTRAP_PROXY_ID no_proxy NO_PROXY
 mapfile -t NODES < "$PBS_NODEFILE"
 echo "nodes: ${NODES[*]}"
@@ -25,7 +27,6 @@ cp -f "$ONECCL/oneccl-2021.15.2.data/data/lib/"libccl.so* "$ONECCL/lib/"
 ln -sf libccl.so.1 "$ONECCL/lib/libccl.so"
 ls -la "$ONECCL/include/oneapi/ccl.hpp" "$ONECCL/lib/libccl.so"
 
-ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cp -f "$ROOT/src/oneccl4jax.cc" "$ROOT/src/oneccl4jax.py" "$ROOT/src/oneccl_run.py" \
       "$ROOT/tests/oneccl_verify_order.py" "$ROOT/tests/oneccl_verify_ranklog.py" \
       "$ROOT/scripts/oneccl4jax_rank_wrapper.sh" "$WORK/"

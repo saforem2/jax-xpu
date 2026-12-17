@@ -7,6 +7,8 @@
 #PBS -l walltime=00:10:00
 #PBS -l filesystems=home
 #PBS -j oe
+ROOT="${PBS_O_WORKDIR:-$PWD}"  # PBS spools the script; cwd is the submit dir
+cd "$ROOT" || { echo "cannot cd to '$ROOT'" >&2; exit 1; }
 set -uo pipefail
 
 unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY ftp_proxy all_proxy ALL_PROXY \
@@ -22,7 +24,6 @@ export ZE_FLAT_DEVICE_HIERARCHY=FLAT
 # The extracted 2021.15.2 tree has libccl.so and headers at its root.
 export LD_LIBRARY_PATH="$IGC_LIB:$CCL:$MPI/lib:/opt/cray/libfabric/2.7.0/lib64:$VENV/lib"
 
-ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$WORK" || exit 1
 mapfile -t NODES < "$PBS_NODEFILE"
 HOSTS="${NODES[0]},${NODES[1]}"

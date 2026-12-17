@@ -6,11 +6,11 @@
 #PBS -l walltime=00:15:00
 #PBS -l filesystems=home:tegu
 #PBS -j oe
-cd "$(cd "$(dirname "$0")/.." && pwd)" || exit 1
+ROOT="${PBS_O_WORKDIR:-$PWD}"  # PBS spools the script; cwd is the submit dir
+cd "$ROOT" || { echo "cannot cd to '$ROOT'" >&2; exit 1; }
 module load oneapi/release/2025.3.1
 export LD_LIBRARY_PATH=/opt/aurora/26.26.0/oneapi/ccl/latest/lib:$LD_LIBRARY_PATH
 export ZE_FLAT_DEVICE_HIERARCHY=FLAT
 echo "host: $(hostname)"
-ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 /home/foremans/venvs/jax-oneapi-0.12.1/bin/python -u "$ROOT/tests/smoke.py"
 echo "EXIT=$?"

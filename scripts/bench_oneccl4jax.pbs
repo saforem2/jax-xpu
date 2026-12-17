@@ -6,11 +6,12 @@
 #PBS -l walltime=00:20:00
 #PBS -l filesystems=home:tegu
 #PBS -j oe
+ROOT="${PBS_O_WORKDIR:-$PWD}"  # PBS spools the script; cwd is the submit dir
+cd "$ROOT" || { echo "cannot cd to '$ROOT'" >&2; exit 1; }
 unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY ftp_proxy all_proxy ALL_PROXY
 unset HYDRA_BSTRAP_PROXY_ID HYDRA_PROXY_RETRY_COUNT ONECCL4JAX_LOCAL_RANK
 mapfile -t NODES < "$PBS_NODEFILE"
 
-ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 WORK=/home/foremans/jax-itex-bench
 mkdir -p "$WORK"
 cp -f "$ROOT/src/oneccl4jax.py" "$ROOT/bench/bench_oneccl4jax.py" "$ROOT/scripts/oneccl4jax_rank_wrapper.sh" "$WORK/"
