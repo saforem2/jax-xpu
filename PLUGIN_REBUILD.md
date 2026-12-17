@@ -260,4 +260,4 @@ Filed as of 2026-12-14 — see `UPSTREAM.md` for the full map:
 - `jax-ml/jax#43460`: bf16 ops fail SPIR-V ingest on `jax-oneapi-pjrt` 0.12.1 (Sunspot evidence only; Aurora confirmation was not obtained).
 - `mpi4jax/mpi4jax#345`: XPU USM staging PR (`saforem2:xpu-usm-staging`), verified on Sunspot job 12487975.
 
-Nothing outstanding to file: the Python finalization hang was isolated to the shim and fixed (jobs 12488020–12488025); see `UPSTREAM.md`.
+Nothing outstanding to file: the Python finalization hang was isolated to the shim and fixed (jobs 12488020–12488025; re-verified after the debug-gate rebuild as 12488471, 24/24 PASS); see `UPSTREAM.md`.

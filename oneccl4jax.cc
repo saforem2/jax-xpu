@@ -76,12 +76,14 @@ sycl::device private_device() {
   // the visible device list.
   sycl::device selected =
       devices.at(static_cast<size_t>(local_rank) % devices.size());
-  std::fprintf(stderr,
-               "[oneccl4jax] rank=%d local_rank=%d/%d visible_gpus=%zu "
-               "device=%s\n",
-               state().rank, local_rank, state().size,
-               devices.size(),
-               selected.get_info<sycl::info::device::name>().c_str());
+  if (const char* v = std::getenv("ONECCL4JAX_DEBUG"); v && v[0] != '\0' && v[0] != '0') {
+    std::fprintf(stderr,
+                 "[oneccl4jax] rank=%d local_rank=%d/%d visible_gpus=%zu "
+                 "device=%s\n",
+                 state().rank, local_rank, state().size,
+                 devices.size(),
+                 selected.get_info<sycl::info::device::name>().c_str());
+  }
   return selected;
 }
 

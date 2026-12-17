@@ -102,7 +102,9 @@ Fix: shim now registers an `atexit` handler (only when it did the init itself,
 so an embedding app like mpi4py that owns MPI is never double-finalized).
 Rebuilt `_oneccl4jax.so` on Sunspot (jobs 12488023/12488024): normal exit now
 RC=0 with 24/24 ranks and no `BAD TERMINATION`; 24-rank correctness rerun
-(`oneccl_verify_order.py`, `sys.exit(0)` path, job 12488025) PASS 24/24,
+(`oneccl_verify_order.py`, `sys.exit(0)` path, job 12488025) PASS 24/24;
+re-verified after the `ONECCL4JAX_DEBUG` gating rebuild, job 12488471
+(RC=0, 24/24 PASS, 283/283 exact checks, banner silent by default).
 all 286 collective checks exact. `os._exit()` in `oneccl_run.py` is now
 optional, not required.
 

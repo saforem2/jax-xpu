@@ -1,9 +1,10 @@
 """Run a test script and force os._exit().
 
-The shim intentionally leaks its oneCCL communicator/KVS to avoid teardown
-ordering crashes, which can leave a rank hung in MPI/oneCCL finalization after
-all collectives complete. Tests that already wrote their results can bypass
-that with this runner.
+Belt-and-suspenders for teardown: the shim registers its own `atexit` MPI_Finalize,
+so a normal interpreter exit is clean (verified at 24 ranks, job 12488025). This
+runner additionally skips interpreter shutdown entirely by calling os._exit()
+once results are flushed — useful for long-lived oneCCL communicators/KVS that
+are deliberately leaked by the shim.
 """
 import os
 import runpy

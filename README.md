@@ -29,7 +29,12 @@ exports a global rank. With that, all 24 rank-local result files report `True`
 for `oneccl_verify_order.py` at 24 ranks / 24 GPUs (2 nodes x 12, job 12487902).
 The shim finalizes MPI at process exit itself (`atexit` registered only when it
 did the `MPI_Init_thread`); `oneccl_run.py`'s forced exit is now optional, and
-plain `sys.exit(0)` exits cleanly (job 12488025, 24/24 PASS, RC=0).
+plain `sys.exit(0)` exits cleanly (job 12488025; re-verified after the debug-gating rebuild as 12488471: 24/24 PASS, RC=0). Set
+`ONECCL4JAX_DEBUG=1` to print the per-rank device binding. The shim fixes the
+broadcast root at rank 0, and `allgather`/`reduce_scatter` output shapes come
+from the launcher's world-size variable (`PMI_SIZE`/`OMPI_COMM_WORLD_SIZE`/
+`MV2_COMM_WORLD_SIZE`/`SLURM_NTASKS`/`WORLD_SIZE`), so launch with the matching
+MPI; the C++ side always reads `MPI_Comm_size`.
 
 ## What works (measured)
 

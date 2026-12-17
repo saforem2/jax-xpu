@@ -89,7 +89,12 @@ The 24-rank run also exposed a finalization issue. Follow-up isolation (jobs
   hangs. Local bug in `oneccl4jax.cc`, not oneCCL/XLA/MPI. Fixed with an
   `atexit` finalize registered only when the shim did the init (rebuild job
   12488023; verification jobs 12488024/12488025: normal exit RC=0 with 24/24
-  ranks, 24-rank correctness rerun PASS 24/24).
+  ranks, 24-rank correctness rerun PASS 24/24). After gating the per-rank
+  device banner behind `ONECCL4JAX_DEBUG` (default off), the shim was rebuilt
+  (job 12488458) and reverified without `oneccl_run.py` (job 12488461 attempt
+  was misconfigured — SIGKILL at the timeout with `ONECCL4JAX_PPN` unset;
+  correct rerun job 12488471: RC=0, 24/24 `RESULT PASS`, 283/283 exact checks,
+  no banner lines).
 
 ## Summary
 
