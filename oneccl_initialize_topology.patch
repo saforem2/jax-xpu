@@ -1,6 +1,6 @@
 --- a/xla/backends/gpu/collectives/BUILD
 +++ b/xla/backends/gpu/collectives/BUILD
-@@ -1114,16 +1114,25 @@
+@@ -1114,16 +1114,24 @@
          "//xla/core/collectives:collectives_registry",
          "//xla/core/collectives:communicator",
          "//xla/core/collectives:rank_id",
@@ -11,7 +11,7 @@
          "//xla/tsl/platform:logging",
          "//xla/tsl/platform:statusor",
 -        "@com_google_absl//absl/algorithm:container",
-+        "//xla/tsl/platform:numbers",
++        "@tsl//tsl/platform:numbers",
          "@com_google_absl//absl/base",
          "@com_google_absl//absl/base:core_headers",
          "@com_google_absl//absl/container:flat_hash_map",
@@ -20,7 +20,6 @@
          "@com_google_absl//absl/status:statusor",
 +        "@com_google_absl//absl/strings",
 +        "@com_google_absl//absl/strings:str_format",
-+        "@com_google_absl//absl/strings:str_join",
 +        "@com_google_absl//absl/strings:string_view",
 +        "@com_google_absl//absl/synchronization",
 +        "@com_google_absl//absl/time",
@@ -142,7 +141,8 @@
 +    // implementation for why we read our own key too.
 +    ABSL_ASSIGN_OR_RETURN(std::string id_str,
 +                          kv_store_->Get(kv_key, absl::Minutes(10)));
-+    CliqueIds clique_ids(CliqueId(id_str));
++    CliqueIds clique_ids;
++    clique_ids.Add(CliqueId(id_str));
 +
 +    absl::MutexLock lock(mu_);
 +    auto result = cache_.emplace(*gpu_key, std::move(clique_ids));

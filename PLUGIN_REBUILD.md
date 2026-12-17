@@ -2,7 +2,7 @@
 
 Date: 2026-12-12
 Worktree: `/Users/sam/checkouts/jaxxpu-plugin-rebuild`
-Status: patch verified applicable; full plugin rebuild **not started** (see "Recommendation").
+Status: patch applies cleanly; plugin was built successfully on Sunspot (job 12487756); one-node smoke passes; multi-node clique path still hangs — see "Build outcome".
 
 ## 1. XLA source provenance (what `src/` is)
 
@@ -62,9 +62,10 @@ Patch applicability (target: pristine `97b8433b`):
 - It does **not** apply to a tree where it is already applied (expected).
 - JAX's `wsl_vmm_large_allocations.patch` is already upstream at this revision; nothing to stack.
 
-## 3. Does it fix the observed failure? (analysis, not yet run)
+## 3. Does it fix the observed failure? (analysis before the hardware run)
 
-Yes, by construction:
+For the clique-id error, yes, by construction. For multi-node collectives, no:
+the build/test below shows a second, independent oneCCL failure.
 - Root cause of the Sunspot failure (job 12487685): `oneccl_collectives.cc` had no
   `InitializeTopology` override, so `gpu_executable_run_options->clique_id_callback()` stayed empty
   for cross-process cliques → `collective_cliques.cc` hit the `!gpu_key.is_local()` branch →
@@ -173,3 +174,90 @@ in §4. The patch itself is ready and verified applicable.
   `/home/foremans/jax-itex-plugin/`.
 - `PLUGIN_REBUILD.md` — this file.
 - `src/` — **not committed** (318 MB vendored XLA tree + tarball).
+
+
+## Build outcome (2026-12-12, jobs 12487747–12487756, 12487763–12487767)
+
+- Full `jax-oneapi-pjrt` 0.12.1 wheel built on Sunspot from `jax-v0.12.1` + XLA `97b8433b` + patch; `BUILD_EXIT=0` (job 12487756, cache-warm ~10 min after earlier cold-fetch jobs).
+- Wheel: `/home/foremans/jax-oneapi-build-2026-12-12/dist/jax_oneapi_pjrt-0.12.1.dev0+selfbuilt-py3-none-manylinux_2_31_x86_64.whl`.
+- Fresh venv `/home/foremans/venvs/jax-oneapi-test-2026-12-12`; live venv untouched.
+- One-node smoke (job 12487763): 12 `OneapiDevice`s, matmul sum 262144.0. PASS.
+- Multi-node rebuilt-plugin probe (jobs 12487766/12487767): `jax.distributed.initialize` succeeds (`local=12 global=24`), but `shard_map(psum)` does **not** complete. The previous `"clique id callback must be passed via execution params"` error is gone; replaced by `rendezvous.cc` timeouts (`thunk initialization completion ... Expected 12 threads ... only 11 arrived`) and a fatal abort after ~30 s. So the patch is necessary but not sufficient; the collectives path still does not work cross-node.
+- **IGC version was the single-node blocker.** Re-running the 1-node repro with `LD_LIBRARY_PATH=/opt/aurora/26.181.0/intel-gpu-umd/2026.06.19/lib64:...` (IGC 2.34.4 instead of system `/usr/lib64/libigc.so.2.11.54`) makes the rebuilt plugin pass: `psum ok: [12.0, 12.0, 12.0, 12.0]` (job 12487812). The Stock venv control is job 12487814. Root cause of the "The program was built for 12 devices" abort is IGC choking on oneCCL's JIT'd kernels, not the InitializeTopology patch and not the network.
+- 2-node with the same IGC swap (job 12487813): stock venv still fails with `clique id callback must be passed via execution params` (expected, unpatched); rebuilt venv gets past clique-id setup and fails later in `RendezvousAfterInitialization` ("thunk initialization completion ... only 11 of 12 arrived", one rank aborted). So: IGC fixes the local collective; cross-process rendezvous is a separate, remaining bug in the patched path.
+- Stock wheel + new IGC, 1-node: hangs (killed at 120s, RC=137) — so new IGC alone does not rescue the stock build; the clique-id patch is still required for any cross-process case.
+- Aurora (jobs 9197125/9197137 `debug`, 9197240 `debug-scaling`): `mpi4jax` mode aborts with `FI_PROVIDER=cxi -> fi_getinfo() No data available` because the Aurora venv's vendored `libfabric.so.1` is a 462 KB stub-like build; `/opt/cray/libfabric/2.3.1/lib64` must precede it. `psum` fails with the expected clique-id error on the stock wheel; `init`/`info` are fine. Job 9202878 re-tests all four modes with the Cray libfabric path.
+- PR #1 carries the bisect + rebuild outcome and the working `oneccl4jax` path. It does not contain a working multi-node fix for the PJRT plugin itself. Issue: openxla/xla#55322.
+- Aurora debug job 9202878 (`debug` queue, Cray libfabric first on `LD_LIBRARY_PATH`): `info` and `init` pass (global=24, local=12), `mpi4jax` fails with `NotImplementedError: MLIR translation rule for primitive 'allreduce_mpi' not found for platform oneapi` (mpi4jax has no oneapi registration at all), `psum` fails with the same clique-id error as Sunspot. Aurora `debug-scaling` (9197240) is no longer useful; it only re-confirmed the stock-wheel failure.
+- `TENSORFLOW_USE_SYCL` IS defined when building the plugin (`aquery` on `//xla/service/gpu:ccl_collective_thunks` lists `-DTENSORFLOW_USE_SYCL` and `-DXLA_ENABLE_ONECCL`), so `GetNcclCliqueIdCallback` is compiled in; the rebuilt plugin's clique-id path is live but cross-node rendezvous still never completes.
+- Rebuilt plugin 2-node sweep with new IGC (job 12487816): with `ZE_AFFINITY_MASK` restricted to 4, 6, 8, and 12 local devices the result is identical -- `distributed.initialize` succeeds, `psum` hangs, exactly one local thread per node never reaches the rendezvous ("only N-1 of N arrived"), and at 8 devices the GPU faults (`Segmentation fault from GPU ... access: Atomic, level: PML4`). Failure is independent of device count and points at the cross-node collective path, not XLA scheduling.
+- Plugin statically links oneCCL 2022.0.0; `libnccl` is absent. `oneccl4jax` (the working path from job 12487732) uses PyPI oneCCL 2021.15.2.
+- CCL transport sweep (job 12487818, 2 nodes x 4 GPUs, patched plugin + new IGC; run after the line above was first drafted): `CCL_ATL_TRANSPORT=ofi|ofi+rxm` -> always exactly one local thread short of the rendezvous; `=mpi` or `+I_MPI_FABRICS=shm:ofi` -> GPU `0x0 Atomic` page fault / `IGC: Internal Compiler Error`; `=shm` is rejected (`expected values: ofi, mpi`) and the run dies on `onecclGetUniqueId` / `CCL_ATL_TRANSPORT` parse; `FI_PROVIDER=efa` hangs and is killed at the 100 s timeout. Conclusion: the failure is in the plugin's oneCCL integration itself, not in transport selection or XLA's clique-id callback. The working path remains the `oneccl4jax` FFI shim (PyPI oneCCL 2021.15.2), which is what `RESULTS.md` already recommends.
+- Single-node `psum` over the 12 local devices reproduces the same failure mode: oneCCL aborts inside IGC with "The program was built for 12 devices" / "IGC: Internal Compiler Error" (job 12487770 for the rebuilt venv; stock `jax-oneapi-0.12.1` control job 12487781 hung in the same spot and was killed at the 150 s cap). So the 2-node failure is NOT specific to cross-node cliques or to the `InitializeTopology` patch - the SYCL/oneCCL stack cannot compile its kernels for PVC on this node at all in this configuration. Treat the rebuild as unverified, not as a working fix.
+- The earlier "560 MB log of longjmp spam" was one runaway process (job 12487777), since removed. One-node runs must use `timeout --signal=KILL` + redirect to file; stdout block-buffering hides progress otherwise.
+- Patch fixes folded back into `oneccl_initialize_topology.patch`: `@tsl//tsl/platform:numbers`, drop nonexistent `@com_google_absl//absl/strings:str_join`, and `CliqueIds clique_ids; clique_ids.Add(CliqueId(id_str));`.
+- Net: do **not** merge or ship this as a working multi-node path yet. Use mpi4jax/oneccl4jax. The patch remains a starting point for upstream work or a private rebuild with deeper debugging.
+
+## 2026-12-14 root cause and closure (jobs 12487848–12487893)
+
+**Root cause, isolated with native oneCCL controls:** oneCCL 2021.15.2 cannot
+create communicators for multiple local devices within one process. A native
+oneCCL program using the same clique shape XLA builds (one communicator of size
+`nodes * ndev`, created sequentially on one thread) passes at 1 device per
+process and hangs in the communicator-creation loop at 2+ devices per process
+(job 12487856, hosts `x1921c1s2b0n0`/`x1921c1s3b0n0`). The 2+ device logs stop
+before the "all communicators created" print, so this is not a collective-use
+or thread-concurrency failure. `MPI_Init_thread(..., MPI_THREAD_MULTIPLE, ...)`
+does not fix it (job 12487859). XLA's oneAPI backend creates exactly one
+communicator per local device, so it triggers the same failure for every
+topology (1, 2, 4, 6, 8, 12 devices/rank; jobs 12487816/12487845–12487847).
+Reproducer: `native_oneccl_clique.cpp` + `native_oneccl_clique.pbs`.
+Native oneCCL 2021.15.2 allgather/allreduce without JAX works cross-node at
+1 device/process (job 12487848), so the fabric and CXI are not the problem.
+
+**Track B result (rebuild against oneCCL 2021.15.2): not viable.** oneCCL
+2021.15.2 has no C API (`onecclAllReduce`, `onecclCommInitRankConfig`, ... are
+absent from `libccl.so.1` and from the 2021.15.2 source tag; those were added in
+the 2022.0.0 v2 C API). XLA's `oneccl_collectives`/`oneccl_communicator` require
+the C API, so a plugin rebuilt against 2021.15.2 cannot compile. The plugin
+therefore stays on oneCCL 2022.x, whose multi-local-device communicator path is
+the buggy one. No further rebuild is warranted for this failure.
+
+**Track A result (oneccl4jax per-rank GPU binding): works.** `oneccl4jax.cc` now
+computes a node-local rank with `MPI_Comm_split_type` and binds its one private
+communicator to `devices[local_rank % visible_gpus]`; `ONECCL4JAX_LOCAL_RANK`
+can override it, and `oneccl4jax_rank_wrapper.sh` sets `ZE_AFFINITY_MASK` for
+Intel MPI (which exports no local-rank variable). With one MPI rank per PVC tile
+(24 ranks / 24 GPUs across 2 nodes), all 24 rank-local result files report `True`
+for f32/f16/bf16 allreduce, allgather, reduce_scatter, and broadcast (job
+12487902, `oneccl_verify_order.py`: constant per-rank inputs so reductions are
+order-independent). Before this, the shim used one rank/GPU on a node and every
+rank collided on GPU 0.
+
+**Exit/teardown (fixed, jobs 12487916/12488013/12488014/12488020-25):** ordinary Python exit used to hang (`mpiexec` RC=255, ranks SIGKILLed; `os._exit(0)` exited cleanly). Not oneCCL: the native control finalizes cleanly (24/24 `MPI_Finalize`, RC=0) once `CCL_KERNEL_PATH` is set — the earlier native abort was a launch-env bug. 3-leg probe (import-only / MPI-finalize / collective without finalize) showed every leg that calls `MPI_Finalize` exits cleanly; only the shim's own `MPI_Init_thread` without a matching finalize hangs. Fixed in `oneccl4jax.cc` with an `atexit` finalize registered only when the shim did the init. Rebuilt (job 12488023) and verified: normal exit RC=0 with 24/24 ranks (12488024) and the 24-rank correctness suite passes (`oneccl_verify_order.py` uses plain `sys.exit(0)`; job 12488025, 24/24 PASS). `oneccl_run.py`'s `os._exit()` is now belt-and-suspenders, not required.
+
+Net: the original "clique id callback" error is one problem, and the multi-local-
+device oneCCL hang is the deeper one. The patched plugin still does not work
+multi-node and should not be shipped. The supported multi-node path is the FFI
+shim with one rank per GPU.
+
+## Aurora confirmation (2026-12-14, job 9203275)
+
+Same one-rank-per-GPU shim on Aurora `capacity` queue, built against the PyPI
+oneCCL 2021.15.2 wheel with the Aurora venv (`/home/foremans/venvs/jax-oneapi-aurora`,
+jax/jaxlib 0.12.1, oneAPI 2025.1 ABI) and Cray libfabric 2.3.1:
+`Exit_status = 0`, 24/24 rank result files `True` for f32/f16/bf16 allreduce,
+allgather, reduce_scatter and broadcast (24 `RESULT PASS`, 0 `RESULT FAIL`).
+This is the same verified result as Sunspot job 12487902. Reproduction script:
+`aurora_oneccl_verify.pbs`.
+
+## Upstream filing
+
+Filed as of 2026-12-14 — see `UPSTREAM.md` for the full map:
+
+- `openxla/xla#55322` (clique-id bootstrap): updated with the native-control result.
+- `uxlfoundation/oneCCL#249`: sequential multi-local-device communicator-creation hang; distinct from `#225` (concurrent creation) and from `#248` (one-visible-GPU-per-process with torch/XCCL). Comment `7708336517`.
+- `jax-ml/jax#43460`: bf16 ops fail SPIR-V ingest on `jax-oneapi-pjrt` 0.12.1 (Sunspot evidence only; Aurora confirmation was not obtained).
+- `mpi4jax/mpi4jax#345`: XPU USM staging PR (`saforem2:xpu-usm-staging`), verified on Sunspot job 12487975.
+
+Nothing outstanding to file: the Python finalization hang was isolated to the shim and fixed (jobs 12488020–12488025; re-verified after the debug-gate rebuild as 12488471, 24/24 PASS); see `UPSTREAM.md`.
