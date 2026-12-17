@@ -1,0 +1,26 @@
+#!/bin/bash --login
+#PBS -N mpi4jax-pr345-dual-ffi
+#PBS -q workq
+#PBS -A datascience
+#PBS -l select=2
+#PBS -l walltime=00:10:00
+#PBS -l filesystems=home
+#PBS -j oe
+set -euo pipefail
+cd /home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/registration-probe
+exec > >(tee "verify.${PBS_JOBID}.log") 2>&1
+unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY ftp_proxy all_proxy ALL_PROXY HYDRA_BSTRAP_PROXY_ID no_proxy NO_PROXY
+mapfile -t nodes < "$PBS_NODEFILE"
+test "${#nodes[@]}" -eq 2
+test "${nodes[0]}" != "${nodes[1]}"
+test "$(git -C mpi4jax-src rev-parse HEAD)" = 71d6b7dbd17970cf127ef8566180b4285620cba6
+git -C mpi4jax-src diff --exit-code HEAD
+v=/home/foremans/venvs/jax-oneapi-0.12.1
+mpi=/opt/aurora/26.181.0/oneapi/mpi/latest
+export ZE_FLAT_DEVICE_HIERARCHY=FLAT
+export FI_PROVIDER=cxi I_MPI_FABRICS=shm:ofi I_MPI_DEBUG=5 MPI4JAX_USE_SYCL_MPI=0
+export PYTHONPATH="$PWD/mpi4jax-src"
+export LD_LIBRARY_PATH="/opt/cray/libfabric/2.7.0/lib64:$mpi/lib:$v/lib"
+echo "HEAD=$(git -C mpi4jax-src rev-parse HEAD) NODES=${nodes[*]}"
+# Match the prior Intel MPI/CXI test. The site-default PALS launcher uses Cray MPI.
+timeout --signal=KILL 240 "$mpi/bin/mpiexec" -n 2 -ppn 1 -hosts "${nodes[0]},${nodes[1]}" "$v/bin/python" -u verify.py
