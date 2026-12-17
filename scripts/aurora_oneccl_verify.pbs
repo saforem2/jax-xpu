@@ -54,11 +54,12 @@ export ZE_AFFINITY_MASK=$(( rank % ppn ))
 exec "$@"
 WRAP
 chmod +x mask_wrapper.sh
+sync
 rm -f rank_*.result
 set +e
 ONECCL4JAX_PPN=12 timeout --signal=KILL 300 $MPI/bin/mpiexec \
   -n 24 -ppn 12 -hostfile "$PBS_NODEFILE" \
-  ./mask_wrapper.sh $V/bin/python -u oneccl_run.py oneccl_verify_ranklog.py \
+  bash ./mask_wrapper.sh $V/bin/python -u oneccl_run.py oneccl_verify_ranklog.py \
   > ranklog24.log 2>&1
 rc=$?
 set -e
