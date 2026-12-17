@@ -80,7 +80,7 @@ def bench_jax(args, rank0_sizes):
         import mpi4jax
     except Exception as e:
         print(f"FRAMEWORK jax available=False reason={e!r}", flush=True)
-        return
+        raise SystemExit(3) from e
 
     comm = MPI.COMM_WORLD
     rank, world = comm.Get_rank(), comm.Get_size()

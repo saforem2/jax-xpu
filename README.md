@@ -118,7 +118,7 @@ the plugin never gives MPI a usable pointer). The working version stages
 device → USM host buffer → plain `malloc` → MPI, and takes the `sycl::queue` from
 `PlatformStream<sycl::queue*>` instead of creating its own. See the fork at
 `/tmp/mpi4jax-src` on Sunspot (also vendored here as `patches/mpi4jax-xpu-usm-staging.patch`) — it is not upstream.
-Until that lands upstream, use `src/mpi4jax_shim.py` in this directory, which registers the
+Until that lands upstream, use `src/mpi4jax_shim.py`, which registers the
 `xpu` lowerings and the `SYCL` FFI targets under the `oneapi` names the plugin uses.
 
 ## Known failure modes and causes
@@ -159,7 +159,7 @@ against the 2021.15.2 wheel and run 24 ranks / 24 GPUs (job 9203275, 24/24
 - `src/` — `oneccl4jax` XLA FFI → oneCCL shim (`.cc`/`.py`), `oneccl_run.py` (optional forced-exit runner),
   `src/mpi4jax_shim.py`, and the `src/native_oneccl_clique*.cpp` controls. The built `_oneccl4jax.so` is git-ignored and local.
 - `scripts/` — PBS launchers and shell wrappers (`build_*.pbs`, `oneccl_verify*.pbs`, `bench_*.pbs`, `*_rank_wrapper.sh`).
-  Launchers resolve the repo root from their own path, so submit them from anywhere.
+  Launchers must be submitted from the repository root (`qsub scripts/foo.pbs`); the repo root is taken from `$PBS_O_WORKDIR`.
 - `tests/` — verification drivers and probes (imported by the PBS scripts).
 - `bench/` — benchmark entry points (`bench_oneccl4jax.py`, `bench_xpu.py`).
 - `examples/` — minimal 2-node allreduce example.
@@ -167,9 +167,12 @@ against the 2021.15.2 wheel and run 24 ranks / 24 GPUs (job 9203275, 24/24
 - `patches/` — local patches not upstreamed (`oneccl_initialize_topology.patch`, `mpi4jax-xpu-usm-staging.patch`).
 - `upstream/` — notes for each upstream issue/PR.
 
+PBS launchers set `PYTHONPATH=$ROOT/src` themselves. For direct runs (e.g. `python tests/oneccl_verify.py`), run from the repo root with `PYTHONPATH=src` (the tests import `oneccl4jax` / `mpi4jax_shim` from `src/`).
+
 ## Key files
 
-- `tests/smoke.py`, `scripts/smoke_oneapi.pbs` — single-node plugin smoke
+- `tests/smoke.py`, `scripts/smoke.pbs` — single-node plugin smoke (oneAPI module path)
+- `tests/smoke_oneapi.py`, `scripts/smoke_oneapi.pbs` — single-node plugin smoke (venv path)
 - `tests/multinode.py`, `scripts/multinode.pbs`, `scripts/mpi4jax_smoke.pbs` — 2-node tests (PBS, 2 nodes)
 - `tests/mpi4jax_test.py` — correctness check (1024-float vector, allreduce == global sum)
 - `tests/mpi4jax_verify.py` — same with `jit` and a 4096-element case

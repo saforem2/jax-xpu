@@ -9,6 +9,9 @@
 #PBS -j oe
 ROOT="${PBS_O_WORKDIR:-$PWD}"  # PBS spools the script; cwd is the submit dir
 cd "$ROOT" || { echo "cannot cd to '$ROOT'" >&2; exit 1; }
+[ -d "$ROOT/src" ] && [ -d "$ROOT/scripts" ] || { echo "PBS_O_WORKDIR=$PBS_O_WORKDIR does not look like the repo root (expected src/ and scripts/). Submit from the repo root." >&2; exit 1; }
+export PYTHONPATH="$ROOT/src${PYTHONPATH:+:$PYTHONPATH}"
+set -e
 unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY ftp_proxy all_proxy ALL_PROXY HYDRA_BSTRAP_PROXY_ID no_proxy NO_PROXY
 mapfile -t NODES < "$PBS_NODEFILE"
 echo "nodes: ${NODES[*]}"
@@ -20,9 +23,10 @@ CXX=/opt/aurora/26.26.0/oneapi/compiler/2025.3/bin/icpx
 WORK=/home/foremans/aurora-oneccl
 mkdir -p "$ONECCL/include" "$ONECCL/lib" "$WORK"
 
-# oneCCL 2021.15.2 from the PyPI wheel (libs) + the headers staged from Sunspot.
-cp -f /tmp/include/oneapi/ccl.hpp "$ONECCL/include/oneapi/ccl.hpp"
-cp -rf /tmp/include/oneapi/ccl "$ONECCL/include/oneapi/"
+# oneCCL 2021.15.2 from the PyPI wheel (libs) + headers previously staged into the
+# shared $ONECCL tree (one-time manual step from Sunspot: scp of include/oneapi).
+# /tmp is node-local on compute nodes, so do NOT stage headers here.
+[ -f "$ONECCL/include/oneapi/ccl.hpp" ] || { echo "missing $ONECCL/include/oneapi/ccl.hpp — stage oneCCL 2021.15.2 headers into the shared filesystem first" >&2; exit 1; }
 cp -f "$ONECCL/oneccl-2021.15.2.data/data/lib/"libccl.so* "$ONECCL/lib/"
 ln -sf libccl.so.1 "$ONECCL/lib/libccl.so"
 ls -la "$ONECCL/include/oneapi/ccl.hpp" "$ONECCL/lib/libccl.so"
@@ -38,8 +42,8 @@ $CXX -O2 -shared -fPIC -std=c++17 -fsycl \
   -I$V/lib/python3.14/site-packages/jaxlib/include \
   oneccl4jax.cc -L$ONECCL/lib -lccl -L$MPI/lib -lmpi \
   -Wl,-rpath,$ONECCL/lib -Wl,-rpath,$MPI/lib -o _oneccl4jax.so
-echo "BUILD_EXIT=$?"
-[ -f _oneccl4jax.so ] || exit 1
+[ -f _oneccl4jax.so ] || { echo "BUILD FAILED" >&2; exit 1; }
+echo "BUILD_OK"
 
 cat > mask_wrapper.sh <<'WRAP'
 #!/usr/bin/env bash
@@ -63,5 +67,5 @@ true_files=$(awk '$3=="True"' rank_*.result 2>/dev/null | wc -l)
 echo "mpiexec RC=$rc"
 echo "rank result files: $rank_files (expect 24)"
 echo "all True: $true_files (expect 24)"
-grep -a "RESULT PASS" ranklog24.log | head -30
+grep -a "RESULT PASS" ranklog24.log | head -30 || true
 if [ "$rank_files" -eq 24 ] && [ "$true_files" -eq 24 ]; then exit 0; else exit 1; fi

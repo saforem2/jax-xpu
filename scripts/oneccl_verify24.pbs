@@ -8,12 +8,16 @@
 #PBS -j oe
 ROOT="${PBS_O_WORKDIR:-$PWD}"  # PBS spools the script; cwd is the submit dir
 cd "$ROOT" || { echo "cannot cd to '$ROOT'" >&2; exit 1; }
+[ -d "$ROOT/src" ] && [ -d "$ROOT/scripts" ] || { echo "PBS_O_WORKDIR=$PBS_O_WORKDIR does not look like the repo root (expected src/ and scripts/). Submit from the repo root." >&2; exit 1; }
+export PYTHONPATH="$ROOT/src${PYTHONPATH:+:$PYTHONPATH}"
+set -e
 unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY ftp_proxy all_proxy ALL_PROXY
 unset HYDRA_BSTRAP_PROXY_ID HYDRA_PROXY_RETRY_COUNT ONECCL4JAX_LOCAL_RANK
 mapfile -t NODES < "$PBS_NODEFILE"
 
 WORK=/home/foremans/jax-itex-verify24
-mkdir -p "$WORK"
+rm -rf "$WORK"
+mkdir -p "$WORK" || exit 1
 cp -f "$ROOT/src/oneccl4jax.py" "$ROOT/tests/oneccl_verify_order.py" \
       "$ROOT/tests/oneccl_verify_ranklog.py" "$ROOT/src/oneccl_run.py" \
       "$ROOT/scripts/oneccl4jax_rank_wrapper.sh" "$WORK/"
@@ -38,7 +42,7 @@ rank_files=$(ls rank_*.result 2>/dev/null | wc -l)
 true_files=$(awk '$3=="True"' rank_*.result 2>/dev/null | wc -l)
 echo "rank result files: $rank_files (expect 24)"
 echo "all True: $true_files (expect 24)"
-cat rank_*.result 2>/dev/null | sort -n
+cat rank_*.result 2>/dev/null | sort -n || true
 if [ "$rank_files" -ne 24 ] || [ "$true_files" -ne 24 ]; then
   echo "VERIFY FAIL"
   exit 1

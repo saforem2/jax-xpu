@@ -47,6 +47,7 @@ def main():
         }
         dtype_list = args.dtypes.split(",")
     else:
+        from mpi4py import MPI
         import mpi4jax_shim  # noqa: F401  platform alias, only for mpi4jax path
         import mpi4jax
         comm = MPI.COMM_WORLD
