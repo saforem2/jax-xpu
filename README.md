@@ -151,8 +151,10 @@ Do **not** put `/opt/aurora/26.26.0/oneapi/compiler/2025.3/lib` on `LD_LIBRARY_P
 and do not `source` its `vars.sh`. 2025.1 compiler env also passes; libfabric 2.3.1 fine.
 Full bisect, `ldd` diff, and the still-open per-library narrowing are in `docs/AURORA.md`.
 Multi-node on Aurora is verified with `scripts/aurora_oneccl_verify.pbs`: build the shim
-against the 2021.15.2 wheel and run 24 ranks / 24 GPUs (job 9203275, 24/24
-`RESULT PASS`). Sunspot evidence is jobs 12487902/12487907.
+against the 2021.15.2 wheel and run 24 ranks / 24 GPUs (jobs 9223823 and 9203275,
+24/24 `RESULT PASS`). Sunspot evidence is jobs 12487902/12487907; after the repo
+reorganization, `scripts/oneccl_verify24.pbs` re-verified clean on Sunspot as
+job 12488632 (24/24 `RESULT PASS`) and on Aurora as 9223823.
 
 ## Repository layout
 
