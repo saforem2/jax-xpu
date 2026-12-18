@@ -53,6 +53,40 @@ One rank per PVC tile, 12 ranks/node, 24 ranks total, f32, 20 iterations after
 Single-run 24-GPU numbers; not directly comparable to the 2-GPU baseline above
 (different rank count and collective trees).
 
+### 24-rank re-run after repo reorganization (2026-12-17, job 12488687)
+
+Ran from the reorganized tree (`scripts/bench_oneccl4jax.pbs`, staged via the
+`PBS_O_WORKDIR` fix, `PYTHONPATH=$ROOT/src`, `scripts/oneccl4jax_rank_wrapper.sh`).
+`EXIT=0`, 24 ranks, f32:
+
+| op | bytes | mean_ms | algbw GB/s |
+|----|-------|---------|------------|
+| allreduce | 4 KiB | 0.709 | 0.011 |
+| allreduce | 64 KiB | 0.785 | 0.160 |
+| allreduce | 1 MiB | 1.816 | 1.106 |
+| allreduce | 16 MiB | 17.990 | 1.787 |
+| allreduce | 64 MiB | 74.969 | 1.716 |
+| allgather | 4 KiB | 0.900 | 0.105 |
+| allgather | 64 KiB | 1.091 | 1.381 |
+| allgather | 1 MiB | 5.513 | 4.375 |
+| allgather | 16 MiB | 95.412 | 4.044 |
+| allgather | 64 MiB | 375.475 | 4.111 |
+| reduce_scatter | 4 KiB | 0.694 | 0.006 |
+| reduce_scatter | 64 KiB | 0.661 | 0.095 |
+| reduce_scatter | 1 MiB | 0.814 | 1.235 |
+| reduce_scatter | 16 MiB | 5.714 | 2.814 |
+| reduce_scatter | 64 MiB | 26.840 | 2.396 |
+| bcast | 4 KiB | 0.563 | 0.007 |
+| bcast | 64 KiB | 0.944 | 0.069 |
+| bcast | 1 MiB | 1.934 | 0.542 |
+| bcast | 16 MiB | 18.482 | 0.908 |
+| bcast | 64 MiB | 69.398 | 0.967 |
+
+Within noise of the 2026-12-14 run (per-size deltas within ~10%); reorg did not
+change performance. The 64 MiB size was added by the current script defaults and
+was not in the earlier run. The `mpi4jax` comparison leg is gated behind the
+`--impl mpi4jax` flag and was not run here.
+
 ## Aurora 24-rank / 24-GPU verification (2026-12-14, job 9203275)
 
 Same shim and `tests/oneccl_verify_ranklog.py`, built on Aurora against the PyPI
