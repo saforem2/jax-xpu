@@ -61,3 +61,9 @@ path shows a real win (~3.7x allreduce, ~1.25x sendrecv). Single run, not a medi
   2× PVC is untested.
 - No multi-node >2-rank run; no PyTorch/NCCL comparison; no `sendrecv` halo-exchange
   pattern beyond ping-pong.
+
+## Raw logs
+
+`mpi4jax-b310587.o<job>.log` — verification runs 12488715/12488716/12488717.
+`mpi4jax-bench.o<job>.log` — bench runs 12488725/12488726/12488727.
+`hang.o12488721.log` — hang stress run.
