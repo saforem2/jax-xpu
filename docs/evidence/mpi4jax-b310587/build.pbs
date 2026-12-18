@@ -1,0 +1,18 @@
+#!/bin/bash -l
+#PBS -N mpi4jax-build
+#PBS -q workq
+#PBS -A datascience
+#PBS -l select=1
+#PBS -l walltime=00:30:00
+#PBS -l filesystems=home
+#PBS -j oe
+export CMPLR_ROOT=/opt/aurora/26.26.0/oneapi/compiler/2025.3
+export I_MPI_ROOT=/opt/aurora/26.181.0/oneapi/mpi/latest
+export PATH="$CMPLR_ROOT/bin:$I_MPI_ROOT/bin:$PATH"
+export CC=icx CXX=icpx I_MPI_CC=icpx
+export MPI4JAX_BUILD_MPICC="$I_MPI_ROOT/bin/mpicc"
+export CFLAGS="-I$I_MPI_ROOT/include" LDFLAGS="-L$I_MPI_ROOT/lib"
+v=/home/foremans/venvs/jax-oneapi-0.12.1
+export LD_LIBRARY_PATH="$CMPLR_ROOT/lib:$I_MPI_ROOT/lib:$v/lib:$LD_LIBRARY_PATH"
+cd /home/foremans/jax-itex-pr345-b310587/mpi4jax-src
+"$v/bin/python" setup.py build_ext --inplace

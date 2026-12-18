@@ -28,7 +28,7 @@ hangs, so there is no concurrent creation to serialize.
 
 ## Reproducer
 
-`native_oneccl_clique.cpp` and `native_oneccl_clique.pbs` are in
+`src/native_oneccl_clique.cpp` and `scripts/native_oneccl_clique.pbs` are in
 `saforem2/jax-xpu` (PR #1, branch `pr/2026-12-12-xpu-results`). The program:
 
 1. Starts one MPI rank per node.
@@ -41,7 +41,7 @@ hangs, so there is no concurrent creation to serialize.
 Build and run:
 
 ```sh
-qsub native_oneccl_clique.pbs
+qsub scripts/native_oneccl_clique.pbs
 # or, on an interactive allocation:
 ./native_oneccl_clique 1   # 1 device/rank
 ./native_oneccl_clique 2   # 2 devices/rank

@@ -11,24 +11,24 @@ Sunspot/Aurora. Three paths have been measured; the recommended multi-node path 
 | `mpi4jax` + PJRT single-node plugin + Intel MPI | ✅ | ✅ correct (jobs 12487501/12487552) but host-staged, ~8 ms/call fixed cost — correctness only, not throughput | fallback |
 | `jax`/`jax-oneapi-pjrt` 0.12.1 PJRT plugin collectives | ✅ 12 tiles | ❌ missing clique-id callback in the stock plugin; the `InitializeTopology` rebuild fixes that but then hangs in oneCCL multi-local-device communicator creation | not working |
 
-Working recipe: build `_oneccl4jax.so` with `build_oneccl4jax.pbs`, then run
-`oneccl_verify24.pbs` (24 ranks / 24 GPUs, order-invariant all-dtype check) or
-`oneccl4jax_example.pbs` (minimal 2-rank allreduce). `oneccl_verify.pbs` /
-`oneccl_verify.py` is the original 2-rank dtype sweep; `RESULTS.md` explains
+Working recipe: build `_oneccl4jax.so` with `scripts/build_oneccl4jax.pbs`, then run
+`scripts/oneccl_verify24.pbs` (24 ranks / 24 GPUs, order-invariant all-dtype check) or
+`scripts/oneccl4jax_example.pbs` (minimal 2-rank allreduce). `scripts/oneccl_verify.pbs` /
+`tests/oneccl_verify.py` is the original 2-rank dtype sweep; `docs/RESULTS.md` explains
 which result applies to which topology. The older mpi4jax recipe is in
-`mpi4jax_smoke.pbs` / `mpi4jax_verify.pbs`.
+`scripts/mpi4jax_smoke.pbs` / `scripts/mpi4jax_verify.pbs`.
 
 **Topology matters:** run one process per GPU (one MPI rank per PVC tile), not one
 process per node with all tiles visible. oneCCL hangs when a single process
 creates communicators for multiple local devices (reproduced with a native oneCCL
 control, jobs 12487856/12487859); that is also why XLA's native oneAPI multi-GPU
-path hangs. `oneccl4jax.cc` now binds each rank to its node-local GPU (MPI
+path hangs. `src/oneccl4jax.cc` now binds each rank to its node-local GPU (MPI
 `MPI_Comm_split_type`, with `ONECCL4JAX_LOCAL_RANK` override), and
-`oneccl4jax_rank_wrapper.sh` sets `ZE_AFFINITY_MASK` for Intel MPI, which only
+`scripts/oneccl4jax_rank_wrapper.sh` sets `ZE_AFFINITY_MASK` for Intel MPI, which only
 exports a global rank. With that, all 24 rank-local result files report `True`
-for `oneccl_verify_order.py` at 24 ranks / 24 GPUs (2 nodes x 12, job 12487902).
+for `tests/oneccl_verify_order.py` at 24 ranks / 24 GPUs (2 nodes x 12, job 12487902).
 The shim finalizes MPI at process exit itself (`atexit` registered only when it
-did the `MPI_Init_thread`); `oneccl_run.py`'s forced exit is now optional, and
+did the `MPI_Init_thread`); `src/oneccl_run.py`'s forced exit is now optional, and
 plain `sys.exit(0)` exits cleanly (job 12488025; re-verified after the debug-gating rebuild as 12488471: 24/24 PASS, RC=0). Set
 `ONECCL4JAX_DEBUG=1` to print the per-rank device binding. The shim fixes the
 broadcast root at rank 0, and `allgather`/`reduce_scatter` output shapes come
@@ -44,9 +44,9 @@ MPI; the C++ side always reads `MPI_Comm_size`.
   0.7.0 line is not recommended; it works single-node but is unsupported.
 - Cross-node collectives via `oneccl4jax` (XLA FFI → oneCCL 2021.15.2, `SYCL` platform,
   `api_version=1`): `f32`/`f16`/`bf16` allreduce/allgather/reduce_scatter/broadcast all
-  bitwise-equal to a rounded reference (jobs 12487654 ff., 12487732). Benchmarks in `RESULTS.md`
+  bitwise-equal to a rounded reference (jobs 12487654 ff., 12487732). Benchmarks in `docs/RESULTS.md`
   (job 12487735): 64 MiB allreduce ~11–12 ms; small-message latency ~0.36–0.5 ms. These original
-  runs used 2 ranks (one GPU per node); the per-rank GPU binding in `oneccl4jax.cc` now also
+  runs used 2 ranks (one GPU per node); the per-rank GPU binding in `src/oneccl4jax.cc` now also
   passes the order-invariant all-dtype check at 24 ranks / 24 GPUs (job 12487902). This is the
   supported multi-node path.
 - Cross-node `psum` via `mpi4jax` (Intel MPI 2021.18, Cray libfabric 2.7.0 `cxi`):
@@ -71,7 +71,7 @@ MPI; the C++ side always reads `MPI_Comm_size`.
   `jax-oneapi-plugin`/`jax-oneapi-pjrt` 0.12.1, not that extension.
 - Aurora: `jax-oneapi-pjrt` 0.12.1 works single-node in the Aurora venv
   (`jax.devices()` returns 12 `OneapiDevice`s) once the 2025.3 compiler lib is
-  off `LD_LIBRARY_PATH` (see `AURORA.md`). Multi-node is verified on Aurora too:
+  off `LD_LIBRARY_PATH` (see `docs/AURORA.md`). Multi-node is verified on Aurora too:
   the same one-rank-per-GPU `oneccl4jax` recipe passes 24 ranks / 24 GPUs
   (job 9203275, `Exit_status=0`), using the Aurora venv, oneCCL 2021.15.2 from
   PyPI, and Cray libfabric 2.3.1.
@@ -117,8 +117,8 @@ host-accessible) and, with USM staging alone, produced garbage (`cxil_map: write
 the plugin never gives MPI a usable pointer). The working version stages
 device → USM host buffer → plain `malloc` → MPI, and takes the `sycl::queue` from
 `PlatformStream<sycl::queue*>` instead of creating its own. See the fork at
-`/tmp/mpi4jax-src` on Sunspot (also vendored here as `mpi4jax-xpu-usm-staging.patch`) — it is not upstream.
-Until that lands upstream, use `mpi4jax_shim.py` in this directory, which registers the
+`/tmp/mpi4jax-src` on Sunspot (also vendored here as `patches/mpi4jax-xpu-usm-staging.patch`) — it is not upstream.
+Until that lands upstream, use `src/mpi4jax_shim.py`, which registers the
 `xpu` lowerings and the `SYCL` FFI targets under the `oneapi` names the plugin uses.
 
 ## Known failure modes and causes
@@ -129,7 +129,7 @@ Until that lands upstream, use `mpi4jax_shim.py` in this directory, which regist
 | `plugin … failed to load` + CPU fallback only | above, or missing `intel-cmplr-lib-ur==2025.x` | pin the 2025.x UR wheels |
 | `[0] init ok local=1 global=2` with correct hostname, then coordination-service `ALREADY_EXISTS` | both ranks resolved the same `process_id` (PBS `PALS_RANKID` was ignored) | resolve rank from `PALS_RANKID`/HSN hostname, not `socket.gethostname()` |
 | 2-node `psum` garbage + hang | PJRT cross-node clique unsupported | use `oneccl4jax` (see its section below); mpi4jax also correct |
-| `NotImplementedError: MLIR translation rule ... 'oneapi'` | mpi4jax registers lowerings/FFI under `xpu`/`SYCL` | `mpi4jax_shim.py` |
+| `NotImplementedError: MLIR translation rule ... 'oneapi'` | mpi4jax registers lowerings/FFI under `xpu`/`SYCL` | `src/mpi4jax_shim.py` |
 | Segfault in `mpi_allreduce_ffi` / `cxil_map: write error` | USM device pointers handed to MPI; wrong or missing `sycl::queue` | patched extension (malloc staging + `PlatformStream` queue) |
 | `MPI_Comm_toint` unresolved after pip-installing mpi4py | wheel built for a different MPI | build from source with `I_MPI_ROOT` set |
 
@@ -149,26 +149,44 @@ $V/bin/python -c "import jax; print(jax.devices())"   # 12 devices
 
 Do **not** put `/opt/aurora/26.26.0/oneapi/compiler/2025.3/lib` on `LD_LIBRARY_PATH`
 and do not `source` its `vars.sh`. 2025.1 compiler env also passes; libfabric 2.3.1 fine.
-Full bisect, `ldd` diff, and the still-open per-library narrowing are in `AURORA.md`.
-Multi-node on Aurora is verified with `aurora_oneccl_verify.pbs`: build the shim
-against the 2021.15.2 wheel and run 24 ranks / 24 GPUs (job 9203275, 24/24
-`RESULT PASS`). Sunspot evidence is jobs 12487902/12487907.
+Full bisect, `ldd` diff, and the still-open per-library narrowing are in `docs/AURORA.md`.
+Multi-node on Aurora is verified with `scripts/aurora_oneccl_verify.pbs`: build the shim
+against the 2021.15.2 wheel and run 24 ranks / 24 GPUs (jobs 9223823 and 9203275,
+24/24 `RESULT PASS`). Sunspot evidence is jobs 12487902/12487907; after the repo
+reorganization, `scripts/oneccl_verify24.pbs` re-verified clean on Sunspot as
+job 12488632 (24/24 `RESULT PASS`) and on Aurora as 9223823.
 
-## Files here
+## Repository layout
 
-- `smoke.py`, `smoke_oneapi.pbs` — single-node plugin smoke
-- `multinode.py`, `multinode.pbs`, `mpi4jax_smoke.pbs` — 2-node tests (PBS, 2 nodes)
-- `mpi4jax_test.py` — correctness check (1024-float vector, allreduce == global sum)
-- `mpi4jax_verify.py` — same with `jit` and a 4096-element case
-- `mpi4jax_shim.py` — registers mpi4jax's `xpu` lowerings/FFI targets under `oneapi`
-- `probe_nodes.py` — device/visibility probe
-- `oneccl4jax.{cc,py}` — XLA FFI → oneCCL shim (`SYCL` platform, `api_version=1`); `oneccl_verify.py`, `bench_oneccl4jax.py` (`--impl oneccl4jax|mpi4jax`), `build_oneccl4jax.pbs`
-- `oneccl4jax_example.py`, `oneccl4jax_example.pbs` — minimal 2-node allreduce example (supported multi-node path); `oneccl_verify.{py,pbs}` — full f32/f16/bf16 correctness check
-- `AURORA.md` — Aurora `tpp.c:83` root cause + working env; `RESULTS.md` — dtype/bench tables (2026-12-12/14)
-- `PLUGIN_REBUILD.md`, `oneccl_initialize_topology.patch`, `probe_env.{py,pbs}` — plugin rebuild evidence; the patch builds and fixes the clique-id error but does not fix multi-node collectives
-- `UPSTREAM.md` — upstream filing map: xla#55322, oneCCL#249, jax#43460, mpi4jax PR #345 (all open, all by you), plus the finalization-hang post-mortem (resolved locally, not filed)
-- `native_oneccl_clique.cpp`, `native_oneccl_clique_mt.cpp`, `native_oneccl_clique.pbs` — native oneCCL control (no JAX/XLA) for the multi-local-device communicator-creation hang
-- `mpi4jax-xpu-usm-staging.patch` — the local mpi4jax patch (USM staging via XLA-provided `sycl::queue`, MPI-facing buffers staged through malloc so Cray CXI never sees pinned USM)
+- `src/` — `oneccl4jax` XLA FFI → oneCCL shim (`.cc`/`.py`), `oneccl_run.py` (optional forced-exit runner),
+  `src/mpi4jax_shim.py`, and the `src/native_oneccl_clique*.cpp` controls. The built `_oneccl4jax.so` is git-ignored and local.
+- `scripts/` — PBS launchers and shell wrappers (`build_*.pbs`, `oneccl_verify*.pbs`, `bench_*.pbs`, `*_rank_wrapper.sh`).
+  Launchers must be submitted from the repository root (`qsub scripts/foo.pbs`); the repo root is taken from `$PBS_O_WORKDIR`.
+- `tests/` — verification drivers and probes (imported by the PBS scripts).
+- `bench/` — benchmark entry points (`bench_oneccl4jax.py`, `bench_xpu.py`).
+- `examples/` — minimal 2-node allreduce example.
+- `docs/` — `RESULTS.md`, `PLUGIN_REBUILD.md`, `AURORA.md`, `UPSTREAM.md` (upstream filing map).
+- `patches/` — local patches not upstreamed (`oneccl_initialize_topology.patch`, `mpi4jax-xpu-usm-staging.patch`).
+- `upstream/` — notes for each upstream issue/PR.
+
+PBS launchers set `PYTHONPATH=$ROOT/src` themselves. For direct runs (e.g. `python tests/oneccl_verify.py`), run from the repo root with `PYTHONPATH=src` (the tests import `oneccl4jax` / `mpi4jax_shim` from `src/`).
+
+## Key files
+
+- `tests/smoke.py`, `scripts/smoke.pbs` — single-node plugin smoke (oneAPI module path)
+- `tests/smoke_oneapi.py`, `scripts/smoke_oneapi.pbs` — single-node plugin smoke (venv path)
+- `tests/multinode.py`, `scripts/multinode.pbs`, `scripts/mpi4jax_smoke.pbs` — 2-node tests (PBS, 2 nodes)
+- `tests/mpi4jax_test.py` — correctness check (1024-float vector, allreduce == global sum)
+- `tests/mpi4jax_verify.py` — same with `jit` and a 4096-element case
+- `src/mpi4jax_shim.py` — registers mpi4jax's `xpu` lowerings/FFI targets under `oneapi`
+- `tests/probe_nodes.py` — device/visibility probe
+- `src/oneccl4jax.{cc,py}` — XLA FFI → oneCCL shim (`SYCL` platform, `api_version=1`); `tests/oneccl_verify.py`, `bench/bench_oneccl4jax.py` (`--impl oneccl4jax|mpi4jax`), `scripts/build_oneccl4jax.pbs`
+- `examples/oneccl4jax_example.py`, `scripts/oneccl4jax_example.pbs` — minimal 2-node allreduce example (supported multi-node path); `tests/oneccl_verify.py` / `scripts/oneccl_verify.pbs` — full f32/f16/bf16 correctness check
+- `docs/AURORA.md` — Aurora `tpp.c:83` root cause + working env; `docs/RESULTS.md` — dtype/bench tables (2026-12-12/14)
+- `docs/PLUGIN_REBUILD.md`, `patches/oneccl_initialize_topology.patch`, `tests/probe_env.py`, `scripts/probe_env.pbs` — plugin rebuild evidence; the patch builds and fixes the clique-id error but does not fix multi-node collectives
+- `docs/UPSTREAM.md` — upstream filing map: xla#55322, oneCCL#249, jax#43460, mpi4jax PR #345 (all open, all by you), plus the finalization-hang post-mortem (resolved locally, not filed)
+- `src/native_oneccl_clique.cpp`, `src/native_oneccl_clique_mt.cpp`, `scripts/native_oneccl_clique.pbs` — native oneCCL control (no JAX/XLA) for the multi-local-device communicator-creation hang
+- `patches/mpi4jax-xpu-usm-staging.patch` — the local mpi4jax patch (USM staging via XLA-provided `sycl::queue`, MPI-facing buffers staged through malloc so Cray CXI never sees pinned USM)
 
 ## Inter-node collectives: JAX/mpi4jax vs PyTorch/xccl (measured)
 
@@ -211,13 +229,13 @@ JAX numbers are **not** comparable in absolute terms yet: every mpi4jax call pay
 dominated by fixed overhead below ~1 MiB and by staging cost above it. Torch goes through
 oneCCL/xccl on-device and is one to two orders of magnitude faster at every size.
 
-Takeaway: mpi4jax is correct (see `mpi4jax_verify_all.py`, job 12487552, `RESULT PASS`) but is
+Takeaway: mpi4jax is correct (see `tests/mpi4jax_verify_all.py`, job 12487552, `RESULT PASS`) but is
 not a performance path for cross-node PVC collectives today. For multi-node JAX use `oneccl4jax`
 (jobs 12487654 ff., 12487732, 12487735; see below). For multi-node training without JAX, use
 PyTorch/xFSDP (or wait for Intel's upstream oneAPI collectives). Use the mpi4jax path only for JAX
 code that needs correctness, not throughput.
 
-Known-good jobs on Sunspot: `12487501` (first pass), `12487502` (clean-directory rerun), `12487552` (`mpi4jax_verify_all.pbs`: every collective `match=True`, `RESULT PASS`, exit 0), `12487568` (JAX+torch bench). Do not set `MPI4JAX_USE_SYCL_MPI`; the extension always stages through host memory because Cray CXI rejects USM pointers. `mpi4jax_cxi.pbs` shows the variant that also sets `FI_PROVIDER=cxi` without `LD_PRELOAD`.
+Known-good jobs on Sunspot: `12487501` (first pass), `12487502` (clean-directory rerun), `12487552` (`scripts/mpi4jax_verify_all.pbs`: every collective `match=True`, `RESULT PASS`, exit 0), `12487568` (JAX+torch bench), and for `mpi4jax/mpi4jax#345` at `b310587` (`MPI4JAX_USE_SYCL_MPI=1`, Intel MPI 2021.18 + `I_MPI_OFFLOAD=1|2`): `12488715` (host-staged), `12488716`/`12488717` (sycl-mpi) all `RESULT PASS`, `12488725-27` (bench; device-direct ~3.7x allreduce @ 256 MiB), `12488721` (hang stress, `HANGTEST ok`). Raw logs and harness in `docs/evidence/mpi4jax-b310587/`. The earlier "extension always stages through host memory; Cray CXI rejects USM pointers" note applied to the pre-`b310587` build; Cray MPICH 9.1.0 still has no Intel-GPU GTL, so the device-direct path requires Intel MPI `I_MPI_OFFLOAD`, not Cray `gtl`. `scripts/mpi4jax_cxi.pbs` still shows the `FI_PROVIDER=cxi` variant without `LD_PRELOAD`.
 
 ## Why JAX is slow here, and what would fix it (2026-12-11)
 
@@ -235,7 +253,7 @@ process creates communicators for multiple local devices — which is exactly wh
 XLA does. Native oneCCL controls reproduce the hang without XLA (jobs
 12487856/12487859), so no plugin rebuild on this oneCCL line will fix it. Option
 2 (the FFI shim) is the working path, with one MPI rank per GPU. See
-`PLUGIN_REBUILD.md` for the full evidence and `UPSTREAM.md` for filing status.
+`docs/PLUGIN_REBUILD.md` for the full evidence and `docs/UPSTREAM.md` for filing status.
 
 Upstream status (updated 2026-12-16): `openxla/xla#55322` (clique-id
 bootstrap), `uxlfoundation/oneCCL#249` (multi-local-device hang), and
@@ -248,18 +266,18 @@ collectives.
 
 ## oneCCL FFI shim — working (Sunspot, 2026-12-11)
 
-`oneccl4jax.{cc,py}` implement option 2 above: XLA FFI handlers calling oneCCL device-side collectives directly on device buffers, registered for the `SYCL` platform with `api_version=1`.
+`src/oneccl4jax.{cc,py}` implement option 2 above: XLA FFI handlers calling oneCCL device-side collectives directly on device buffers, registered for the `SYCL` platform with `api_version=1`.
 
-**Plugins/runtimes (all four must match):** jax-oneapi-pjrt/jax 0.12.1 (venv `~/venvs/jax-oneapi-0.12.1`, SYCL 2025.1 ABI) + Intel MPI 2021.18 + oneCCL **2021.15.2** from PyPI (`oneccl==2021.15.2`, extracted to `~/oneccl-2021.15.2`; the system `/opt/aurora/26.26.0/oneapi/ccl` is 2022.x and has the wrong SYCL symbol ABI for the 2025.1 venv; the 2026.1 `ccl/latest` is worse). Build with `build_oneccl4jax.pbs`; the shim is `oneccl-oneccl-2021.15.2` headers + `libccl.so.1` from the wheel.
+**Plugins/runtimes (all four must match):** jax-oneapi-pjrt/jax 0.12.1 (venv `~/venvs/jax-oneapi-0.12.1`, SYCL 2025.1 ABI) + Intel MPI 2021.18 + oneCCL **2021.15.2** from PyPI (`oneccl==2021.15.2`, extracted to `~/oneccl-2021.15.2`; the system `/opt/aurora/26.26.0/oneapi/ccl` is 2022.x and has the wrong SYCL symbol ABI for the 2025.1 venv; the 2026.1 `ccl/latest` is worse). Build with `scripts/build_oneccl4jax.pbs`; the shim is `oneccl-oneccl-2021.15.2` headers + `libccl.so.1` from the wheel.
 
-**Verified:** `oneccl_verify.py` on 2 nodes. `f32` allgather/allreduce/reduce_scatter/broadcast
+**Verified:** `tests/oneccl_verify.py` on 2 nodes. `f32` allgather/allreduce/reduce_scatter/broadcast
 (job 12487654 ff.) `max_err=0.0`. `f16` and `bf16` joined on 2026-12-12 (job 12487732): all collectives
 bitwise-equal to a rounded reference; bf16 previously read `max_abs_err=5.0e-01` because the harness
 summed unrounded f32 inputs against a bf16 result, not because of the shim.
 
 **Benchmarks (2026-12-12, job 12487735):** 2 nodes, 20 iters / 5 warmup. 64 MiB allreduce 11.1 ms
 (f32) / 12.0 ms (f16) / 12.4 ms (bf16); bcast ~6.0 ms across dtypes; allgather 14.9 ms (f32/bf16).
-Small-message latency ~0.36–0.5 ms. Full per-size tables in `RESULTS.md`.
+Small-message latency ~0.36–0.5 ms. Full per-size tables in `docs/RESULTS.md`.
 
 **allgather staging modes** (`ONECCL4JAX_AG_MODE`, default 1): `0` = no staging (XLA buffers straight
 to oneCCL), `1` = private device-USM temporaries with cross-context copies (no host bounce), `2` =
@@ -267,7 +285,7 @@ legacy host bounce. f32/f16/bf16 all pass under mode 1.
 
 **bf16 caveat:** `jnp.full(..., dtype=jnp.bfloat16)` emits `SPV_KHR_bfloat16`, which this plugin's
 SPIR-V ingest rejects. Build bf16 arrays on the host (`jnp.array(np.full(..., dtype=ml_dtypes.bfloat16))`)
-as `oneccl_verify.py` / `bench_oneccl4jax.py` do. FFI collectives themselves never lower bf16
+as `tests/oneccl_verify.py` / `bench/bench_oneccl4jax.py` do. FFI collectives themselves never lower bf16
 arithmetic to SPIR-V.
 
 **Benchmarks** (2 nodes, 1 rank per node, 1 GPU per rank, f32, job 12487655; mpi4jax baseline 12487656):
@@ -286,27 +304,27 @@ arithmetic to SPIR-V.
 
 Note allgather pays the staging cost; 2026-12-12 numbers use mode 1 (device-USM, no host bounce), which roughly halves it vs the original host-bounce path (32.7 ms → 14.9 ms at 64 MiB). All other collectives pass XLA buffers straight to oneCCL.
 
-**GPU binding (2026-12-14):** `oneccl4jax.cc` computes a node-local rank with
+**GPU binding (2026-12-14):** `src/oneccl4jax.cc` computes a node-local rank with
 `MPI_Comm_split_type(MPI_COMM_WORLD, MPI_COMM_TYPE_SHARED, ...)` and constructs
 the private queue on `devices[local_rank % visible_gpus]`. If `ZE_AFFINITY_MASK`
 has already scoped a rank to one GPU, that modulo indexes the visible list and
 keeps the same GPU. `ONECCL4JAX_LOCAL_RANK` overrides the computed rank when the
-launcher cannot be trusted. `oneccl4jax_rank_wrapper.sh` is the Intel MPI launcher
+launcher cannot be trusted. `scripts/oneccl4jax_rank_wrapper.sh` is the Intel MPI launcher
 helper (it uses `PMI_RANK % ONECCL4JAX_PPN`, because Intel MPI exports no
 local-rank variable). Only one communicator is created per process, so running
 one rank per GPU avoids oneCCL's multi-local-device hang entirely.
 
 **Two non-obvious findings, load-bearing:**
 
-1. **XLA's FFI stream cannot be used for oneCCL.** oneCCL reports `zero-size`/`invalid` descriptors or returns rank-1-only payloads/zeros when driven through the XLA-provided `sycl::queue`. The fix: a private `sycl::queue` + `sycl::context` owned by the shim (`private_env()` in `oneccl4jax.cc`), communicator bound to that context. This cost hours to find; do not "simplify" it back.
-2. **`xla_oneapi_plugin` FFI platform name is `SYCL`, api_version 1.** Registering as `oneapi`/api 4 fails with `No FFI handler registered ... for platform SYCL` or `API version 4 is not supported`. `oneccl4jax.py` registers under all plausible spellings; only `SYCL`+v1 is load-bearing.
+1. **XLA's FFI stream cannot be used for oneCCL.** oneCCL reports `zero-size`/`invalid` descriptors or returns rank-1-only payloads/zeros when driven through the XLA-provided `sycl::queue`. The fix: a private `sycl::queue` + `sycl::context` owned by the shim (`private_env()` in `src/oneccl4jax.cc`), communicator bound to that context. This cost hours to find; do not "simplify" it back.
+2. **`xla_oneapi_plugin` FFI platform name is `SYCL`, api_version 1.** Registering as `oneapi`/api 4 fails with `No FFI handler registered ... for platform SYCL` or `API version 4 is not supported`. `src/oneccl4jax.py` registers under all plausible spellings; only `SYCL`+v1 is load-bearing.
 
 **I_MPI_OFFLOAD probe (job 12487658/12487659):** with `I_MPI_OFFLOAD=1`, `I_MPI_OFFLOAD_RDMA=1`, `I_MPI_OFFLOAD_CE=1`, mpi4jax reports no MLIR translation rule for `allreduce_mpi`/`allgather_mpi`/`bcast_mpi` on platform `oneapi` — i.e. the SYCL offload path is not wired into mpi4jax on this stack regardless of the env flag. MPI-offloaded XPU collectives are therefore not a usable path today; `oneccl4jax` is the working route.
 
 
 ## Plugin rebuild feasibility (2026-12-12)
 
-`PLUGIN_REBUILD.md` + `oneccl_initialize_topology.patch`. The 0.12.1 plugin was built from
+`docs/PLUGIN_REBUILD.md` + `patches/oneccl_initialize_topology.patch`. The 0.12.1 plugin was built from
 `openxla/xla` `97b8433b3ed82b78b742f751d2c7f510e5d78d25` (verified: sha256 of the tarball matches
 `archive_override` in jax v0.12.1 `MODULE.bazel`). The patch adds an NCCL-style `OnecclIdStore`
 (`InitializeTopology`) and applies cleanly to that tree. It was built in job
@@ -320,10 +338,10 @@ the implementation; it cannot install the missing callback.
 The patch was built and tested (job 12487756): it removes the clique-id error
 but multi-node `psum` still hangs because oneCCL cannot create communicators for
 multiple local devices in one process. Native controls reproduce that hang
-without JAX or XLA (jobs 12487856/12487859; `native_oneccl_clique.cpp`). The
+without JAX or XLA (jobs 12487856/12487859; `src/native_oneccl_clique.cpp`). The
 patch is a useful upstream starting point, not a working multi-node fix.
 `oneccl4jax` is the supported path; mpi4jax is a correctness fallback.
 
-See `AURORA.md` for the Aurora env findings, `RESULTS.md` for the dtype/bench
-tables, `PLUGIN_REBUILD.md` for the plugin rebuild evidence, and `UPSTREAM.md`
+See `docs/AURORA.md` for the Aurora env findings, `docs/RESULTS.md` for the dtype/bench
+tables, `docs/PLUGIN_REBUILD.md` for the plugin rebuild evidence, and `docs/UPSTREAM.md`
 for what is filed upstream and what was investigated but deliberately not filed.

@@ -1,0 +1,26 @@
+#!/bin/bash -l
+#PBS -N mpi4jax-bench
+#PBS -q workq
+#PBS -A datascience
+#PBS -l select=2
+#PBS -l walltime=00:30:00
+#PBS -l filesystems=home
+#PBS -j oe
+set -euo pipefail
+cd /home/foremans/jax-itex-pr345-b310587
+export ZE_FLAT_DEVICE_HIERARCHY=FLAT
+export FI_PROVIDER=cxi I_MPI_FABRICS=shm:ofi
+export I_MPI_OFFLOAD=2
+export MPI4JAX_USE_SYCL_MPI=0
+v=/home/foremans/venvs/jax-oneapi-0.12.1
+mpi=/opt/aurora/26.181.0/oneapi/mpi/latest
+export LD_LIBRARY_PATH="/opt/cray/libfabric/2.7.0/lib64:$mpi/lib:$v/lib:${LD_LIBRARY_PATH:-}"
+export PYTHONPATH=/home/foremans/jax-itex-pr345-b310587/mpi4jax-src
+unset HYDRA_BSTRAP_PROXY_ID HYDRA_PROXY_RETRY_COUNT
+mapfile -t nodes < "$PBS_NODEFILE"
+echo "MODE sycl=$MPI4JAX_USE_SYCL_MPI I_MPI_OFFLOAD=$I_MPI_OFFLOAD nodes=${nodes[*]}"
+for op in allreduce sendrecv; do
+  for mib in 1 16 256; do
+    timeout --signal=KILL 120 "$mpi/bin/mpiexec" -n 2 -ppn 1 -hosts "${nodes[0]},${nodes[1]}" "$v/bin/python" -u bench.py --op "$op" --mib "$mib" --iters 20 --warmup 3
+  done
+done
