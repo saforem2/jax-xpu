@@ -18,5 +18,8 @@ export FI_PROVIDER=cxi
 export LD_LIBRARY_PATH=/opt/cray/libfabric/2.7.0/lib64:/opt/aurora/26.181.0/oneapi/mpi/latest/lib:$V/lib
 unset LD_PRELOAD
 mapfile -t NODES < "$PBS_NODEFILE"
+set +e
 /opt/aurora/26.181.0/oneapi/mpi/latest/bin/mpiexec -n 2 -ppn 1 -hosts "${NODES[0]},${NODES[1]}" $V/bin/python -u "$ROOT/tests/mpi4jax_test.py"
-echo "EXIT=$?"
+RC=$?
+echo "EXIT=$RC"
+exit $RC

@@ -19,5 +19,8 @@ mapfile -t NODES < "$PBS_NODEFILE"
 export COORD_HOST="${NODES[0]%%.*}"
 export COORD_PORT=29517
 echo "nodes: ${NODES[*]}"
+set +e
 timeout 240 /opt/aurora/26.181.0/oneapi/mpi/latest/bin/mpiexec -n 2 -ppn 1 -hosts "${NODES[0]},${NODES[1]}" /home/foremans/venvs/jax-oneapi-0.12.1/bin/python -u "$ROOT/tests/probe_dist.py"
-echo "EXIT=$?"
+RC=$?
+echo "EXIT=$RC"
+exit $RC

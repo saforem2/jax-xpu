@@ -3,7 +3,7 @@ import numpy as np
 
 rank0 = int(os.environ.get("PMI_RANK", os.environ.get("OMPI_COMM_WORLD_RANK", "0")))
 def log(msg):
-    with open(f"/home/foremans/jax-itex/probe-{rank0}.log", "a") as fh:
+    with open(os.environ.get("PROBE_LOG_DIR", ".") + f"/probe-{rank0}.log", "a") as fh:
         fh.write(str(msg) + "\n")
     print(f"[{rank0}] {msg}", flush=True)
 

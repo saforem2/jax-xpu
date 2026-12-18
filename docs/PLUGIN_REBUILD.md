@@ -4,7 +4,12 @@ Date: 2026-12-12
 Worktree: `/Users/sam/checkouts/jaxxpu-plugin-rebuild`
 Status: patch applies cleanly; plugin was built successfully on Sunspot (job 12487756); one-node smoke passes; multi-node clique path still hangs — see "Build outcome".
 
-## 1. XLA source provenance (what `src/` is)
+## 1. XLA source provenance (what the vendored `src/` was)
+
+> Path note: at the time this was written, the vendored XLA tree lived at
+> `src/` **in the `jaxxpu-plugin-rebuild` worktree**, not in this repo. This
+> repository's `src/` directory holds the committed `oneccl4jax` shim sources.
+> Below, "`src/xla`" always means that vendored tree in the other worktree.
 
 `src/xla/` is a pristine extract of the XLA tree pinned by **JAX 0.12.1**, with
 `patches/oneccl_initialize_topology.patch` already applied on top. Verified, not assumed:
@@ -20,7 +25,7 @@ Status: patch applies cleanly; plugin was built successfully on Sunspot (job 124
   `patches/oneccl_initialize_topology.patch` differ — i.e. `src/xla` = pinned XLA + our patch, nothing else.
 - `git apply --reverse --check` of the patch against `src/xla` succeeds (i.e. the patch is exactly
   the tree delta).
-- `src/xla` is **not a git repo** and is untracked; do not commit it.
+- `src/xla` is **not a git repo** and was never committed; do not commit it.
 - XLA `.bazelversion` = **8.8.2**; JAX 0.12.1's `.bazelversion` = **9.3.1**. JAX's release CI builds
   JAX (and the plugin) with 9.3.1; XLA's own CI uses 8.8.2.
 - JAX 0.12.1 note: `third_party/xla/wsl_vmm_large_allocations.patch` (CVE-ish VMM workaround) is
@@ -172,8 +177,9 @@ in §4. The patch itself is ready and verified applicable.
 - `patches/oneccl_initialize_topology.patch` — the patch (applies cleanly to `97b8433b`).
 - `tests/probe_env.py`, `scripts/probe_env.pbs` — reproducer for the multi-node failure; logs on Sunspot at
   `/home/foremans/jax-itex-plugin/`.
-- `PLUGIN_REBUILD.md` — this file.
-- `src/` — **not committed** (318 MB vendored XLA tree + tarball).
+- `docs/PLUGIN_REBUILD.md` — this file (formerly `PLUGIN_REBUILD.md` at repo root).
+- The 318 MB vendored XLA tree and tarball lived under `src/` in the
+  `jaxxpu-plugin-rebuild` worktree only and were **not committed** to this repository.
 
 
 ## Build outcome (2026-12-12, jobs 12487747–12487756, 12487763–12487767)

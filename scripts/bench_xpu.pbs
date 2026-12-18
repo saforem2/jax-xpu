@@ -41,10 +41,13 @@ echo "===== JAX (venv $V) ====="
 # Keep the venv's oneAPI 2025 libs OUT of the inherited environment: the torch leg
 # needs the frameworks' oneAPI 2026 runtime, and a leaked venv libur_loader shadows it.
 JAX_LD=/opt/cray/libfabric/2.7.0/lib64:/opt/aurora/26.181.0/oneapi/mpi/latest/lib:$V/lib
-env LD_LIBRARY_PATH="$JAX_LD" $MPI $COMMON $V/bin/python -u "$ROOT/bench/bench_xpu.py" --framework jax || echo "jax bench failed rc=$?"
+JAX_RC=0
+env LD_LIBRARY_PATH="$JAX_LD" $MPI $COMMON $V/bin/python -u "$ROOT/bench/bench_xpu.py" --framework jax || JAX_RC=$?
 
 echo "===== TORCH (frameworks 2026.1.0) ====="
 # pbsdsh does NOT forward this shell's env, so each node sets its own in scripts/bench_torch_node.sh.
 chmod +x "$SCRIPTDIR/bench_torch_node.sh"
-/opt/pbs/bin/pbsdsh -c "${#NODES[@]}" -- "$SCRIPTDIR/bench_torch_node.sh" "${NODES[@]}" || echo "torch bench failed rc=$?"
-echo "EXIT=$?"
+TORCH_RC=0
+/opt/pbs/bin/pbsdsh -c "${#NODES[@]}" -- "$SCRIPTDIR/bench_torch_node.sh" "${NODES[@]}" || TORCH_RC=$?
+echo "jax_rc=$JAX_RC torch_rc=$TORCH_RC"
+exit $(( JAX_RC != 0 || TORCH_RC != 0 ))

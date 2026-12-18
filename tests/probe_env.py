@@ -1,6 +1,6 @@
 import os, socket, sys
 rank0 = int(os.environ.get("PMI_RANK", os.environ.get("OMPI_COMM_WORLD_RANK", "0")))
-log_path = f"/home/foremans/jax-itex-plugin/probe-{rank0}.log"
+log_path = os.environ.get("PROBE_LOG_DIR", ".") + f"/probe-{rank0}.log"
 def log(msg):
     with open(log_path, "a") as fh:
         fh.write(str(msg) + "\n")

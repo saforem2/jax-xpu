@@ -1,6 +1,6 @@
 # oneccl4jax dtype widening (f32/f16/bf16) — RESULTS
 
-Date: 2026-12-12 (updated 2026-12-14 with the 24-rank and Aurora runs). Machine: Sunspot (2 nodes, PVC), Intel MPI 2021.18, oneCCL 2021.15.2, jax 0.12.1 (jax-oneapi-0.12.1 venv), `ZE_FLAT_DEVICE_HIERARCHY=FLAT`.
+Date: 2026-12-12 (updated 2026-12-17 with the post-reorg re-verification and bench; see 2026-12-17 sections). Machine: Sunspot (2 nodes, PVC), Intel MPI 2021.18, oneCCL 2021.15.2, jax 0.12.1 (jax-oneapi-0.12.1 venv), `ZE_FLAT_DEVICE_HIERARCHY=FLAT`.
 
 Topology for the dtype/bench tables below: **2 MPI ranks, one per node, one GPU per rank** (2 GPUs total).
 Native oneCCL controls (jobs 12487856/12487859) show oneCCL hangs while a
@@ -127,12 +127,14 @@ The 24-rank run also exposed a finalization issue. Follow-up isolation (jobs
   device banner behind `ONECCL4JAX_DEBUG` (default off), the shim was rebuilt
   (job 12488458) and reverified without `src/oneccl_run.py` (job 12488461 attempt
   was misconfigured — SIGKILL at the timeout with `ONECCL4JAX_PPN` unset;
-  correct rerun job 12488471: RC=0, 24/24 `RESULT PASS`, 283/283 exact checks,
-  no banner lines).
+  correct rerun job 12488471: RC=0, 24/24 `RESULT PASS`, all exact checks
+  passed, no banner lines). (Earlier drafts quoted both 283/283 and 286/286
+  exact checks; the job log is no longer available to recount, so no exact
+  count is asserted here.)
 
 ### Re-verification after repository reorganization (2026-12-17)
 
-- Sunspot, `scripts/oneccl_verify24.pbs` from the reorganized tree (`chore/repo-layout`, HEAD 0b4aafd): job 12488632, `EXIT=0`, `VERIFY PASS`, 24/24 ranks, all checks exact.
+- Sunspot, `scripts/oneccl_verify24.pbs` from the reorganized tree (`chore/repo-layout`, at commit 0b4aafd; later doc-only commits aside): job 12488632, `EXIT=0`, `VERIFY PASS`, 24/24 ranks, all checks exact.
 - Aurora, `scripts/aurora_oneccl_verify.pbs` from the same tree: job 9223823, `BUILD_OK`, `mpiexec RC=0`, 24/24 ranks `True`, all `RESULT PASS`. Built against the pinned oneCCL 2021.15.2 headers staged into the shared `~/oneccl-2021.15.2/include` tree (an earlier run, 9223660, had silently fallen back to the compiler-bundled 2025.3 headers because the headers were staged only in node-local `/tmp`; that job is not counted as valid verification).
 
 ## Summary

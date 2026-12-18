@@ -16,6 +16,7 @@ set -x
 V=/home/foremans/venvs/jax-oneapi-0.12.1
 export LD_LIBRARY_PATH=$V/lib:/home/foremans/oneccl-2021.15.2:/opt/aurora/26.26.0/oneapi/compiler/2025.3/lib:/opt/cray/libfabric/2.7.0/lib64:/opt/aurora/26.181.0/oneapi/mpi/latest/lib:$LD_LIBRARY_PATH
 CXX=/opt/aurora/26.26.0/oneapi/compiler/2025.3/bin/icpx
+set +e
 $CXX -O2 -shared -fPIC -std=c++17 -fsycl \
   -I/home/foremans/oneccl-2021.15.2/include \
   -I/opt/aurora/26.26.0/oneapi/compiler/2025.3/include \
@@ -29,5 +30,7 @@ $CXX -O2 -shared -fPIC -std=c++17 -fsycl \
   -Wl,-rpath,/opt/aurora/26.181.0/oneapi/mpi/latest/lib \
   -Wl,-rpath,/home/foremans/oneccl-2021.15.2 \
   -o _oneccl4jax.so
-echo "BUILD_EXIT=$?"
+RC=$?
+echo "BUILD_EXIT=$RC"
+[ $RC -ne 0 ] && exit $RC
 ls -la _oneccl4jax.so

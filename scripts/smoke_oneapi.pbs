@@ -14,5 +14,8 @@ set -e
 set -x
 unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY ftp_proxy all_proxy ALL_PROXY
 export ZE_FLAT_DEVICE_HIERARCHY=FLAT
+set +e
 /home/foremans/venvs/jax-oneapi-0.12.1/bin/python -u "$ROOT/tests/smoke_oneapi.py"
-echo "EXIT=$?"
+RC=$?
+echo "EXIT=$RC"
+exit $RC

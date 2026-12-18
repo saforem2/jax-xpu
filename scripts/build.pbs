@@ -21,6 +21,9 @@ export CC=icx CXX=icpx
 echo "node: $(hostname)"
 nproc
 echo "python: $(which python) $(python --version)"
+set +e
 /home/foremans/bin/bazelisk build --repo_env=HERMETIC_PYTHON_VERSION=3.12 //xla/tools/pip_package:build_pip_package > /home/foremans/jax-itex/build-$PBS_JOBID.log 2>&1
-echo "EXIT=$?"
+RC=$?
+echo "EXIT=$RC"
 tail -50 /home/foremans/jax-itex/build-$PBS_JOBID.log
+exit $RC

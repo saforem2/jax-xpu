@@ -104,9 +104,10 @@ Rebuilt `_oneccl4jax.so` on Sunspot (jobs 12488023/12488024): normal exit now
 RC=0 with 24/24 ranks and no `BAD TERMINATION`; 24-rank correctness rerun
 (`tests/oneccl_verify_order.py`, `sys.exit(0)` path, job 12488025) PASS 24/24;
 re-verified after the `ONECCL4JAX_DEBUG` gating rebuild, job 12488471
-(RC=0, 24/24 PASS, 283/283 exact checks, banner silent by default).
-all 286 collective checks exact. `os._exit()` in `src/oneccl_run.py` is now
-optional, not required.
+(RC=0, 24/24 PASS, all exact checks passed, banner silent by default).
+`os._exit()` in `src/oneccl_run.py` is now optional, not required.
+(Note: earlier drafts quoted both 283/283 and 286/286 exact checks; the job
+log is no longer available to recount, so no check count is asserted here.)
 
 ## Do not file as an upstream bug
 
