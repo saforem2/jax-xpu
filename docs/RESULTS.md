@@ -134,7 +134,7 @@ The 24-rank run also exposed a finalization issue. Follow-up isolation (jobs
 
 ### Re-verification after repository reorganization (2026-12-17)
 
-- Sunspot, `scripts/oneccl_verify24.pbs` from the reorganized tree (`chore/repo-layout`, at commit 0b4aafd; later doc-only commits aside): job 12488632, `EXIT=0`, `VERIFY PASS`, 24/24 ranks, all checks exact.
+- Sunspot, `scripts/oneccl_verify24.pbs` from the reorganized tree (`chore/repo-layout`, at commit 0b4aafd; later doc-only commits aside): job 12488694, `EXIT=0`, `VERIFY PASS`, 24/24 ranks, all checks exact (re-run after the exit-code propagation fix; earlier 12488632 passed the same tree before the PBS exit-handling change).
 - Aurora, `scripts/aurora_oneccl_verify.pbs` from the same tree: job 9223823, `BUILD_OK`, `mpiexec RC=0`, 24/24 ranks `True`, all `RESULT PASS`. Built against the pinned oneCCL 2021.15.2 headers staged into the shared `~/oneccl-2021.15.2/include` tree (an earlier run, 9223660, had silently fallen back to the compiler-bundled 2025.3 headers because the headers were staged only in node-local `/tmp`; that job is not counted as valid verification).
 
 ## Summary
