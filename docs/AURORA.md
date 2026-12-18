@@ -115,3 +115,31 @@ triggered by the SYCL/UR runtime pair, not by libimf/libintlc/iomp5/hwloc/OpenCL
 - Exact mechanism inside the SYCL/UR pair that raises the pthread-priority
   assertion (e.g. UR adapter spawning threads with SCHED_FIFO under a 2025.3
   runtime on Aurora's glibc); not isolated further — per-library bisect is exhausted.
+
+## oneCCL 2021.15.2 headers must live in the shared tree (2026-12-17)
+
+`scripts/aurora_oneccl_verify.pbs` builds `_oneccl4jax.so` against oneCCL 2021.15.2
+(the wheel that ships `lib/libccl.so`). The wheel does **not** ship C++ headers, and the
+headers were originally staged in the submitting node's `/tmp/include` — but `/tmp` is
+node-local on compute nodes, so the compute node that runs the build never saw them.
+The build then silently picked up the compiler-bundled oneCCL 2025.3 headers and the
+job (`9223660`) reported `RESULT PASS`. Validating the wrong thing.
+
+Fix / required manual state (not automated):
+
+1. oneCCL 2021.15.2 headers (from the matching upstream release) live in
+   `/home/foremans/oneccl-2021.15.2/include/oneapi/` on Aurora (shared home, visible
+   to all nodes).
+2. `scripts/aurora_oneccl_verify.pbs` hard-fails (`exit 1`) if
+   `$ONECCL/include/oneapi/ccl.hpp` is absent — no silent fallback.
+3. Do **not** stage headers into `/tmp`; the job would appear to pass while testing
+   the wrong oneCCL.
+
+Re-verified after this fix: job 9223823, `BUILD_OK`, `mpiexec RC=0`, 24/24 `RESULT PASS`.
+An intermediate job with the node-local `/tmp` failure was 9223734 (`ETXTBSY` on a
+freshly-written `mask_wrapper.sh`; fixed by using the committed
+`scripts/oneccl4jax_rank_wrapper.sh`).
+
+If `~/oneccl-2021.15.2/include` is ever wiped: restore `include/oneapi/` from the
+oneCCL v2021.15.2 source tree (headers only, matching `oneccl-2021.15.2/lib/libccl.so`),
+or re-derive them from the Sunspot copy of the unpacked source.
