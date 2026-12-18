@@ -1,0 +1,116 @@
+MODE=default NODES=x1921c1s1b0n0-hsn0.hsn.cm.sunspot.alcf.anl.gov x1921c1s2b0n0-hsn0.hsn.cm.sunspot.alcf.anl.gov
+[0] MPI startup(): Intel(R) MPI Library, Version 2021.18.0  Build 20260327 (id: 821f207)
+[0] MPI startup(): Copyright (C) 2003-2026 Intel Corporation.  All rights reserved.
+[0] MPI startup(): library kind: release
+[0] MPI startup(): libfabric version: 2.7.0
+[0] MPI startup(): libfabric provider: cxi
+[0] MPI startup(): File "/opt/aurora/26.181.0/oneapi/mpi/latest/opt/mpi/etc/tuning_spr_shm-ofi_cxi_200_x8.dat" not found
+[0] MPI startup(): File "/opt/aurora/26.181.0/oneapi/mpi/latest/opt/mpi/etc/tuning_spr_shm-ofi_cxi_200.dat" not found
+[0] MPI startup(): Load tuning file: "/opt/aurora/26.181.0/oneapi/mpi/latest/opt/mpi/etc/tuning_spr_shm-ofi_cxi.dat"
+[0] MPI startup(): Number of NICs:  8 
+[0] MPI startup(): ===== NIC pinning on x1921c1s1b0n0 =====
+[0] MPI startup(): Rank    Thread id  Pin nic  Nic id
+[0] MPI startup(): 0       0          cxi0     0
+[0] MPI startup(): ===== CPU pinning =====
+[0] MPI startup(): Rank    Pid      Node name      Pin cpu
+[0] MPI startup(): 0       376251   x1921c1s1b0n0  {1-51,53-103,105-155,157-207}
+[0] MPI startup(): 1       207304   x1921c1s2b0n0  {1-51,53-103,105-155,157-207}
+[0] MPI startup(): ONEAPI_ROOT=/opt/aurora/26.181.0/oneapi
+[0] MPI startup(): I_MPI_BIND_WIN_ALLOCATE=localalloc
+[0] MPI startup(): I_MPI_HYDRA_TOPOLIB=ipl2
+[0] MPI startup(): I_MPI_RETURN_WIN_MEM_NUMA=3
+[0] MPI startup(): I_MPI_INTERNAL_MEM_POLICY=default
+[0] MPI startup(): I_MPI_FABRICS=shm:ofi
+[0] MPI startup(): I_MPI_DEBUG=5
+Platform 'oneapi' is experimental and not all JAX functionality may be correctly supported!
+Platform 'oneapi' is experimental and not all JAX functionality may be correctly supported!
+[0] mpi4jax=/home/foremans/jax-itex-pr345-b310587/mpi4jax-src/mpi4jax/__init__.py python=/home/foremans/venvs/jax-oneapi-0.12.1/bin/python jax=0.12.1 device=Intel(R) Data Center GPU Max 1550
+Intel(R) MPI Library 2021.18.0 for Linux* OS
+
+[0] host=x1921c1s1b0n0 backend=gpu ndev=12
+[1] mpi4jax=/home/foremans/jax-itex-pr345-b310587/mpi4jax-src/mpi4jax/__init__.py python=/home/foremans/venvs/jax-oneapi-0.12.1/bin/python jax=0.12.1 device=Intel(R) Data Center GPU Max 1550
+[1] host=x1921c1s2b0n0 backend=gpu ndev=12
+/home/foremans/jax-itex-pr345-b310587/mpi4jax-src/mpi4jax/_src/decorators.py:89: UserWarning: Not using SYCL-enabled MPI. If you are sure that your MPI library is built with SYCL support, set MPI4JAX_USE_SYCL_MPI=1. To silence this warning, set MPI4JAX_USE_SYCL_MPI=0.
+  warnings.warn(warn_msg)
+/home/foremans/jax-itex-pr345-b310587/mpi4jax-src/mpi4jax/_src/decorators.py:89: UserWarning: Not using SYCL-enabled MPI. If you are sure that your MPI library is built with SYCL support, set MPI4JAX_USE_SYCL_MPI=1. To silence this warning, set MPI4JAX_USE_SYCL_MPI=0.
+  warnings.warn(warn_msg)
+[0] allreduce match=True
+[1] allreduce match=True
+[1] allreduce_jit match=True
+[0] allreduce_jit match=True
+[0] allgather match=True
+[1] allgather match=True
+[1] allgather_jit match=True
+[0] allgather_jit match=True
+[0] alltoall match=True
+[1] alltoall match=True
+[0] alltoall_jit match=True
+[1] alltoall_jit match=True
+[0] bcast match=True
+[1] bcast match=True
+[0] gather match=True
+[1] gather match=True
+[0] scatter match=True
+[1] scatter match=True
+[1] reduce match=True
+[0] reduce match=True
+[0] scan match=True
+[1] scan match=True
+[1] send_recv match=True
+[0] send_recv match=True
+[0] sendrecv match=True
+[1] sendrecv match=True
+[0] barrier ok=True
+[1] barrier ok=True
+[0] START allreduce eager input=1MiB/rank
+[1] START allreduce eager input=1MiB/rank
+[1] allreduce eager input=1MiB/rank match=True
+[1] START allreduce jit input=1MiB/rank
+[0] allreduce eager input=1MiB/rank match=True
+[0] START allreduce jit input=1MiB/rank
+[0] allreduce jit input=1MiB/rank match=True
+[1] allreduce jit input=1MiB/rank match=True
+[0] START allgather eager input=1MiB/rank
+[1] START allgather eager input=1MiB/rank
+[0] allgather eager input=1MiB/rank match=True
+[0] START allgather jit input=1MiB/rank
+[1] allgather eager input=1MiB/rank match=True
+[1] START allgather jit input=1MiB/rank
+[0] allgather jit input=1MiB/rank match=True
+[1] allgather jit input=1MiB/rank match=True
+[0] START alltoall eager input=1MiB/rank
+[1] START alltoall eager input=1MiB/rank
+[0] alltoall eager input=1MiB/rank match=True
+[0] START alltoall jit input=1MiB/rank
+[1] alltoall eager input=1MiB/rank match=True
+[1] START alltoall jit input=1MiB/rank
+[0] alltoall jit input=1MiB/rank match=True
+[1] alltoall jit input=1MiB/rank match=True
+[1] START allreduce eager input=16MiB/rank
+[0] START allreduce eager input=16MiB/rank
+[0] allreduce eager input=16MiB/rank match=True
+[0] START allreduce jit input=16MiB/rank
+[1] allreduce eager input=16MiB/rank match=True
+[1] START allreduce jit input=16MiB/rank
+[0] allreduce jit input=16MiB/rank match=True
+[1] allreduce jit input=16MiB/rank match=True
+[1] START allgather eager input=16MiB/rank
+[0] START allgather eager input=16MiB/rank
+[0] allgather eager input=16MiB/rank match=True
+[0] START allgather jit input=16MiB/rank
+[1] allgather eager input=16MiB/rank match=True
+[1] START allgather jit input=16MiB/rank
+[0] allgather jit input=16MiB/rank match=True
+[1] allgather jit input=16MiB/rank match=True
+[1] START alltoall eager input=16MiB/rank
+[0] START alltoall eager input=16MiB/rank
+[0] alltoall eager input=16MiB/rank match=True
+[0] START alltoall jit input=16MiB/rank
+[1] alltoall eager input=16MiB/rank match=True
+[1] START alltoall jit input=16MiB/rank
+[0] alltoall jit input=16MiB/rank match=True
+[0] elapsed=5.380s
+RESULT PASS
+[1] alltoall jit input=16MiB/rank match=True
+[1] elapsed=2.335s
+RESULT PASS

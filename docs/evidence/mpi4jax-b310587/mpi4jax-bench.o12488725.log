@@ -1,0 +1,19 @@
+MODE sycl=0 I_MPI_OFFLOAD=2 nodes=x1921c1s1b0n0-hsn0.hsn.cm.sunspot.alcf.anl.gov x1921c1s2b0n0-hsn0.hsn.cm.sunspot.alcf.anl.gov
+Platform 'oneapi' is experimental and not all JAX functionality may be correctly supported!
+Platform 'oneapi' is experimental and not all JAX functionality may be correctly supported!
+BENCH op=allreduce mib=1 mode=host-staged offload=2 mean_s=0.008016 GBps=0.131
+Platform 'oneapi' is experimental and not all JAX functionality may be correctly supported!
+Platform 'oneapi' is experimental and not all JAX functionality may be correctly supported!
+BENCH op=allreduce mib=16 mode=host-staged offload=2 mean_s=0.013064 GBps=1.284
+Platform 'oneapi' is experimental and not all JAX functionality may be correctly supported!
+Platform 'oneapi' is experimental and not all JAX functionality may be correctly supported!
+BENCH op=allreduce mib=256 mode=host-staged offload=2 mean_s=0.124408 GBps=2.158
+Platform 'oneapi' is experimental and not all JAX functionality may be correctly supported!
+Platform 'oneapi' is experimental and not all JAX functionality may be correctly supported!
+BENCH op=sendrecv mib=1 mode=host-staged offload=2 mean_s=0.008494 GBps=0.123
+Platform 'oneapi' is experimental and not all JAX functionality may be correctly supported!
+Platform 'oneapi' is experimental and not all JAX functionality may be correctly supported!
+BENCH op=sendrecv mib=16 mode=host-staged offload=2 mean_s=0.010141 GBps=1.654
+Platform 'oneapi' is experimental and not all JAX functionality may be correctly supported!
+Platform 'oneapi' is experimental and not all JAX functionality may be correctly supported!
+BENCH op=sendrecv mib=256 mode=host-staged offload=2 mean_s=0.104216 GBps=2.576

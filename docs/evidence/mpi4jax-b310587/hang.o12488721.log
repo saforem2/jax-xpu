@@ -1,0 +1,4 @@
+MODE sycl=1 offload=2 nodes=x1922c6s4b0n0-hsn0.hsn.cm.sunspot.alcf.anl.gov x1922c6s5b0n0-hsn0.hsn.cm.sunspot.alcf.anl.gov
+Platform 'oneapi' is experimental and not all JAX functionality may be correctly supported!
+Platform 'oneapi' is experimental and not all JAX functionality may be correctly supported!
+HANGTEST ok iters=100 size=1048576 time_s=0.37 checksum=1048576.000000
