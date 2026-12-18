@@ -1,0 +1,21 @@
+#!/bin/bash -l
+#PBS -N mpi4jax-b310587
+#PBS -q workq
+#PBS -A datascience
+#PBS -l select=2
+#PBS -l walltime=00:20:00
+#PBS -l filesystems=home
+#PBS -j oe
+set -euo pipefail
+cd /home/foremans/jax-itex-pr345-b310587
+export ZE_FLAT_DEVICE_HIERARCHY=FLAT
+export FI_PROVIDER=cxi I_MPI_FABRICS=shm:ofi I_MPI_DEBUG=5
+MODE=default
+v=/home/foremans/venvs/jax-oneapi-0.12.1
+mpi=/opt/aurora/26.181.0/oneapi/mpi/latest
+export LD_LIBRARY_PATH="/opt/cray/libfabric/2.7.0/lib64:$mpi/lib:$v/lib:${LD_LIBRARY_PATH:-}"
+export PYTHONPATH=/home/foremans/jax-itex-pr345-b310587/mpi4jax-src
+unset HYDRA_BSTRAP_PROXY_ID HYDRA_PROXY_RETRY_COUNT
+mapfile -t nodes < "$PBS_NODEFILE"
+echo "MODE=$MODE NODES=${nodes[*]}"
+timeout --signal=KILL 600 "$mpi/bin/mpiexec" -n 2 -ppn 1 -hosts "${nodes[0]},${nodes[1]}" "$v/bin/python" -u verify.py

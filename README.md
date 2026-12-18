@@ -235,7 +235,7 @@ not a performance path for cross-node PVC collectives today. For multi-node JAX 
 PyTorch/xFSDP (or wait for Intel's upstream oneAPI collectives). Use the mpi4jax path only for JAX
 code that needs correctness, not throughput.
 
-Known-good jobs on Sunspot: `12487501` (first pass), `12487502` (clean-directory rerun), `12487552` (`scripts/mpi4jax_verify_all.pbs`: every collective `match=True`, `RESULT PASS`, exit 0), `12487568` (JAX+torch bench). Do not set `MPI4JAX_USE_SYCL_MPI`; the extension always stages through host memory because Cray CXI rejects USM pointers. `scripts/mpi4jax_cxi.pbs` shows the variant that also sets `FI_PROVIDER=cxi` without `LD_PRELOAD`.
+Known-good jobs on Sunspot: `12487501` (first pass), `12487502` (clean-directory rerun), `12487552` (`scripts/mpi4jax_verify_all.pbs`: every collective `match=True`, `RESULT PASS`, exit 0), `12487568` (JAX+torch bench), and for `mpi4jax/mpi4jax#345` at `b310587` (`MPI4JAX_USE_SYCL_MPI=1`, Intel MPI 2021.18 + `I_MPI_OFFLOAD=1|2`): `12488715` (host-staged), `12488716`/`12488717` (sycl-mpi) all `RESULT PASS`, `12488725-27` (bench; device-direct ~3.7x allreduce @ 256 MiB), `12488721` (hang stress, `HANGTEST ok`). Raw logs and harness in `docs/evidence/mpi4jax-b310587/`. The earlier "extension always stages through host memory; Cray CXI rejects USM pointers" note applied to the pre-`b310587` build; Cray MPICH 9.1.0 still has no Intel-GPU GTL, so the device-direct path requires Intel MPI `I_MPI_OFFLOAD`, not Cray `gtl`. `scripts/mpi4jax_cxi.pbs` still shows the `FI_PROVIDER=cxi` variant without `LD_PRELOAD`.
 
 ## Why JAX is slow here, and what would fix it (2026-12-11)
 
