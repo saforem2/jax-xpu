@@ -70,7 +70,7 @@ for ax, (name, rows) in zip(axes, DATA.items()):
     ax.set_yscale("log")
     ax.set_ylabel("mean latency (ms, log)")
     ax.set_xticks(list(x))
-    ax.set_xticklabels(labels)
+    ax.set_xticklabels(labels, rotation=45, ha="right", rotation_mode="anchor", fontsize=8)
     ax.set_title(name, fontsize=12)
     ax.set_ylim(bottom=0.05)
 axes[0].legend(loc="upper left", frameon=False)
