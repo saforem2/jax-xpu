@@ -1,0 +1,1349 @@
+HEAD=cbe8a38544069d9d2d868c9d42ad17396dbf4bd3 NODES=x1921c1s1b0n0-hsn0.hsn.cm.sunspot.alcf.anl.gov x1921c1s2b0n0-hsn0.hsn.cm.sunspot.alcf.anl.gov
+[0] MPI startup(): Intel(R) MPI Library, Version 2021.18.0  Build 20260327 (id: 821f207)
+[0] MPI startup(): Copyright (C) 2003-2026 Intel Corporation.  All rights reserved.
+[0] MPI startup(): library kind: release
+[0] MPI startup(): libfabric version: 2.7.0
+[0] MPI startup(): libfabric provider: cxi
+[0] MPI startup(): File "/opt/aurora/26.181.0/oneapi/mpi/latest/opt/mpi/etc/tuning_spr_shm-ofi_cxi_200_x8.dat" not found
+[0] MPI startup(): File "/opt/aurora/26.181.0/oneapi/mpi/latest/opt/mpi/etc/tuning_spr_shm-ofi_cxi_200.dat" not found
+[0] MPI startup(): Load tuning file: "/opt/aurora/26.181.0/oneapi/mpi/latest/opt/mpi/etc/tuning_spr_shm-ofi_cxi.dat"
+[0] MPI startup(): Number of NICs:  8 
+[0] MPI startup(): ===== NIC pinning on x1921c1s1b0n0 =====
+[0] MPI startup(): Rank    Thread id  Pin nic  Nic id
+[0] MPI startup(): 0       0          cxi0     0
+[0] MPI startup(): ===== CPU pinning =====
+[0] MPI startup(): Rank    Pid      Node name      Pin cpu
+[0] MPI startup(): 0       731954   x1921c1s1b0n0  {1-51,53-103,105-155,157-207}
+[0] MPI startup(): 1       4029239  x1921c1s2b0n0  {1-51,53-103,105-155,157-207}
+[0] MPI startup(): ONEAPI_ROOT=/opt/aurora/26.181.0/oneapi
+[0] MPI startup(): I_MPI_BIND_WIN_ALLOCATE=localalloc
+[0] MPI startup(): I_MPI_HYDRA_TOPOLIB=ipl2
+[0] MPI startup(): I_MPI_RETURN_WIN_MEM_NUMA=3
+[0] MPI startup(): I_MPI_INTERNAL_MEM_POLICY=default
+[0] MPI startup(): I_MPI_FABRICS=shm:ofi
+[0] MPI startup(): I_MPI_DEBUG=5
+Platform 'oneapi' is experimental and not all JAX functionality may be correctly supported!
+Platform 'oneapi' is experimental and not all JAX functionality may be correctly supported!
+[0] mpi4jax=/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/mpi4jax-src/mpi4jax/__init__.py python=/home/foremans/venvs/jax-oneapi-0.12.1/bin/python jax=0.12.1 device=Intel(R) Data Center GPU Max 1550
+Intel(R) MPI Library 2021.18.0 for Linux* OS
+
+[0] host=x1921c1s1b0n0 backend=gpu ndev=12
+[1] mpi4jax=/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/mpi4jax-src/mpi4jax/__init__.py python=/home/foremans/venvs/jax-oneapi-0.12.1/bin/python jax=0.12.1 device=Intel(R) Data Center GPU Max 1550
+[1] host=x1921c1s2b0n0 backend=gpu ndev=12
+Traceback (most recent call last):
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/verify.py", line 36, in run_check
+    ok = bool(fn())
+              ^^^^
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/verify.py", line 53, in check_allreduce
+    y = jax.block_until_ready(mpi4jax.allreduce(local, comm=comm, op=MPI.SUM))
+                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/mpi4jax-src/mpi4jax/_src/validation.py", line 90, in wrapped
+    return function(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/mpi4jax-src/mpi4jax/_src/collective_ops/allreduce.py", line 70, in allreduce
+    return mpi_allreduce_p.bind(x, op=op, comm=comm, transpose=False)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/venvs/jax-oneapi-0.12.1/lib/python3.12/site-packages/jax/_src/core.py", line 676, in bind
+    return self.bind_with_trace(prev_trace, args, avals, params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/venvs/jax-oneapi-0.12.1/lib/python3.12/site-packages/jax/_src/core.py", line 684, in bind_with_trace
+    return trace.process_primitive(self, args, params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/venvs/jax-oneapi-0.12.1/lib/python3.12/site-packages/jax/_src/core.py", line 1265, in process_primitive
+    return primitive.impl(*args, **params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/venvs/jax-oneapi-0.12.1/lib/python3.12/site-packages/jax/_src/dispatch.py", line 89, in apply_primitive
+    outs = fun(*args)
+           ^^^^^^^^^^
+jax.errors.JaxRuntimeError: NOT_FOUND: No FFI handler registered for mpi_allreduce_ffi on a platform SYCL (canonical sycl)
+--------------------
+For simplicity, JAX has removed its internal frames from the traceback of the following exception. Set JAX_TRACEBACK_FILTERING=off to include these.
+[0] allreduce match=False
+Traceback (most recent call last):
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/verify.py", line 36, in run_check
+    ok = bool(fn())
+              ^^^^
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/verify.py", line 53, in check_allreduce
+    y = jax.block_until_ready(mpi4jax.allreduce(local, comm=comm, op=MPI.SUM))
+                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/mpi4jax-src/mpi4jax/_src/validation.py", line 90, in wrapped
+    return function(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/mpi4jax-src/mpi4jax/_src/collective_ops/allreduce.py", line 70, in allreduce
+    return mpi_allreduce_p.bind(x, op=op, comm=comm, transpose=False)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/venvs/jax-oneapi-0.12.1/lib/python3.12/site-packages/jax/_src/core.py", line 676, in bind
+    return self.bind_with_trace(prev_trace, args, avals, params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/venvs/jax-oneapi-0.12.1/lib/python3.12/site-packages/jax/_src/core.py", line 684, in bind_with_trace
+    return trace.process_primitive(self, args, params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/venvs/jax-oneapi-0.12.1/lib/python3.12/site-packages/jax/_src/core.py", line 1265, in process_primitive
+    return primitive.impl(*args, **params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/venvs/jax-oneapi-0.12.1/lib/python3.12/site-packages/jax/_src/dispatch.py", line 89, in apply_primitive
+    outs = fun(*args)
+           ^^^^^^^^^^
+jax.errors.JaxRuntimeError: NOT_FOUND: No FFI handler registered for mpi_allreduce_ffi on a platform SYCL (canonical sycl)
+--------------------
+For simplicity, JAX has removed its internal frames from the traceback of the following exception. Set JAX_TRACEBACK_FILTERING=off to include these.
+[1] allreduce match=False
+Traceback (most recent call last):
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/verify.py", line 36, in run_check
+    ok = bool(fn())
+              ^^^^
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/verify.py", line 58, in check_allreduce_jit
+    y = jax.block_until_ready(f(local))
+                              ^^^^^^^^
+jax.errors.JaxRuntimeError: NOT_FOUND: No FFI handler registered for mpi_allreduce_ffi on a platform SYCL (canonical sycl)
+--------------------
+For simplicity, JAX has removed its internal frames from the traceback of the following exception. Set JAX_TRACEBACK_FILTERING=off to include these.
+[0] allreduce_jit match=False
+Traceback (most recent call last):
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/verify.py", line 36, in run_check
+    ok = bool(fn())
+              ^^^^
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/verify.py", line 58, in check_allreduce_jit
+    y = jax.block_until_ready(f(local))
+                              ^^^^^^^^
+jax.errors.JaxRuntimeError: NOT_FOUND: No FFI handler registered for mpi_allreduce_ffi on a platform SYCL (canonical sycl)
+--------------------
+For simplicity, JAX has removed its internal frames from the traceback of the following exception. Set JAX_TRACEBACK_FILTERING=off to include these.
+[1] allreduce_jit match=False
+Traceback (most recent call last):
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/verify.py", line 36, in run_check
+    ok = bool(fn())
+              ^^^^
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/verify.py", line 65, in check_allgather
+    y = jax.block_until_ready(mpi4jax.allgather(local, comm=comm))
+                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/mpi4jax-src/mpi4jax/_src/validation.py", line 90, in wrapped
+    return function(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/mpi4jax-src/mpi4jax/_src/collective_ops/allgather.py", line 71, in allgather
+    return mpi_allgather_p.bind(
+           ^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/venvs/jax-oneapi-0.12.1/lib/python3.12/site-packages/jax/_src/core.py", line 676, in bind
+    return self.bind_with_trace(prev_trace, args, avals, params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/venvs/jax-oneapi-0.12.1/lib/python3.12/site-packages/jax/_src/core.py", line 684, in bind_with_trace
+    return trace.process_primitive(self, args, params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/venvs/jax-oneapi-0.12.1/lib/python3.12/site-packages/jax/_src/core.py", line 1265, in process_primitive
+    return primitive.impl(*args, **params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/venvs/jax-oneapi-0.12.1/lib/python3.12/site-packages/jax/_src/dispatch.py", line 89, in apply_primitive
+    outs = fun(*args)
+           ^^^^^^^^^^
+jax.errors.JaxRuntimeError: NOT_FOUND: No FFI handler registered for mpi_allgather_ffi on a platform SYCL (canonical sycl)
+--------------------
+For simplicity, JAX has removed its internal frames from the traceback of the following exception. Set JAX_TRACEBACK_FILTERING=off to include these.
+[0] allgather match=False
+Traceback (most recent call last):
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/verify.py", line 36, in run_check
+    ok = bool(fn())
+              ^^^^
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/verify.py", line 65, in check_allgather
+    y = jax.block_until_ready(mpi4jax.allgather(local, comm=comm))
+                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/mpi4jax-src/mpi4jax/_src/validation.py", line 90, in wrapped
+    return function(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/mpi4jax-src/mpi4jax/_src/collective_ops/allgather.py", line 71, in allgather
+    return mpi_allgather_p.bind(
+           ^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/venvs/jax-oneapi-0.12.1/lib/python3.12/site-packages/jax/_src/core.py", line 676, in bind
+    return self.bind_with_trace(prev_trace, args, avals, params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/venvs/jax-oneapi-0.12.1/lib/python3.12/site-packages/jax/_src/core.py", line 684, in bind_with_trace
+    return trace.process_primitive(self, args, params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/venvs/jax-oneapi-0.12.1/lib/python3.12/site-packages/jax/_src/core.py", line 1265, in process_primitive
+    return primitive.impl(*args, **params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/venvs/jax-oneapi-0.12.1/lib/python3.12/site-packages/jax/_src/dispatch.py", line 89, in apply_primitive
+    outs = fun(*args)
+           ^^^^^^^^^^
+jax.errors.JaxRuntimeError: NOT_FOUND: No FFI handler registered for mpi_allgather_ffi on a platform SYCL (canonical sycl)
+--------------------
+For simplicity, JAX has removed its internal frames from the traceback of the following exception. Set JAX_TRACEBACK_FILTERING=off to include these.
+[1] allgather match=False
+Traceback (most recent call last):
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/verify.py", line 36, in run_check
+    ok = bool(fn())
+              ^^^^
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/verify.py", line 71, in check_allgather_jit
+    y = jax.block_until_ready(f(local))
+                              ^^^^^^^^
+jax.errors.JaxRuntimeError: NOT_FOUND: No FFI handler registered for mpi_allgather_ffi on a platform SYCL (canonical sycl)
+--------------------
+For simplicity, JAX has removed its internal frames from the traceback of the following exception. Set JAX_TRACEBACK_FILTERING=off to include these.
+[0] allgather_jit match=False
+Traceback (most recent call last):
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/verify.py", line 36, in run_check
+    ok = bool(fn())
+              ^^^^
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/verify.py", line 71, in check_allgather_jit
+    y = jax.block_until_ready(f(local))
+                              ^^^^^^^^
+jax.errors.JaxRuntimeError: NOT_FOUND: No FFI handler registered for mpi_allgather_ffi on a platform SYCL (canonical sycl)
+--------------------
+For simplicity, JAX has removed its internal frames from the traceback of the following exception. Set JAX_TRACEBACK_FILTERING=off to include these.
+[1] allgather_jit match=False
+Traceback (most recent call last):
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/verify.py", line 36, in run_check
+    ok = bool(fn())
+              ^^^^
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/verify.py", line 82, in check_alltoall
+    y = jax.block_until_ready(mpi4jax.alltoall(a2a, comm=comm))
+                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/mpi4jax-src/mpi4jax/_src/validation.py", line 90, in wrapped
+    return function(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/mpi4jax-src/mpi4jax/_src/collective_ops/alltoall.py", line 71, in alltoall
+    return mpi_alltoall_p.bind(
+           ^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/venvs/jax-oneapi-0.12.1/lib/python3.12/site-packages/jax/_src/core.py", line 676, in bind
+    return self.bind_with_trace(prev_trace, args, avals, params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/venvs/jax-oneapi-0.12.1/lib/python3.12/site-packages/jax/_src/core.py", line 684, in bind_with_trace
+    return trace.process_primitive(self, args, params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/venvs/jax-oneapi-0.12.1/lib/python3.12/site-packages/jax/_src/core.py", line 1265, in process_primitive
+    return primitive.impl(*args, **params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/venvs/jax-oneapi-0.12.1/lib/python3.12/site-packages/jax/_src/dispatch.py", line 89, in apply_primitive
+    outs = fun(*args)
+           ^^^^^^^^^^
+jax.errors.JaxRuntimeError: NOT_FOUND: No FFI handler registered for mpi_alltoall_ffi on a platform SYCL (canonical sycl)
+--------------------
+For simplicity, JAX has removed its internal frames from the traceback of the following exception. Set JAX_TRACEBACK_FILTERING=off to include these.
+[0] alltoall match=False
+Traceback (most recent call last):
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/verify.py", line 36, in run_check
+    ok = bool(fn())
+              ^^^^
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/verify.py", line 82, in check_alltoall
+    y = jax.block_until_ready(mpi4jax.alltoall(a2a, comm=comm))
+                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/mpi4jax-src/mpi4jax/_src/validation.py", line 90, in wrapped
+    return function(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/mpi4jax-src/mpi4jax/_src/collective_ops/alltoall.py", line 71, in alltoall
+    return mpi_alltoall_p.bind(
+           ^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/venvs/jax-oneapi-0.12.1/lib/python3.12/site-packages/jax/_src/core.py", line 676, in bind
+    return self.bind_with_trace(prev_trace, args, avals, params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/venvs/jax-oneapi-0.12.1/lib/python3.12/site-packages/jax/_src/core.py", line 684, in bind_with_trace
+    return trace.process_primitive(self, args, params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/venvs/jax-oneapi-0.12.1/lib/python3.12/site-packages/jax/_src/core.py", line 1265, in process_primitive
+    return primitive.impl(*args, **params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/venvs/jax-oneapi-0.12.1/lib/python3.12/site-packages/jax/_src/dispatch.py", line 89, in apply_primitive
+    outs = fun(*args)
+           ^^^^^^^^^^
+jax.errors.JaxRuntimeError: NOT_FOUND: No FFI handler registered for mpi_alltoall_ffi on a platform SYCL (canonical sycl)
+--------------------
+For simplicity, JAX has removed its internal frames from the traceback of the following exception. Set JAX_TRACEBACK_FILTERING=off to include these.
+[1] alltoall match=False
+Traceback (most recent call last):
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/verify.py", line 36, in run_check
+    ok = bool(fn())
+              ^^^^
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/verify.py", line 87, in check_alltoall_jit
+    y = jax.block_until_ready(f(a2a))
+                              ^^^^^^
+jax.errors.JaxRuntimeError: NOT_FOUND: No FFI handler registered for mpi_alltoall_ffi on a platform SYCL (canonical sycl)
+--------------------
+For simplicity, JAX has removed its internal frames from the traceback of the following exception. Set JAX_TRACEBACK_FILTERING=off to include these.
+[0] alltoall_jit match=False
+Traceback (most recent call last):
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/verify.py", line 36, in run_check
+    ok = bool(fn())
+              ^^^^
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/verify.py", line 87, in check_alltoall_jit
+    y = jax.block_until_ready(f(a2a))
+                              ^^^^^^
+jax.errors.JaxRuntimeError: NOT_FOUND: No FFI handler registered for mpi_alltoall_ffi on a platform SYCL (canonical sycl)
+--------------------
+For simplicity, JAX has removed its internal frames from the traceback of the following exception. Set JAX_TRACEBACK_FILTERING=off to include these.
+[1] alltoall_jit match=False
+Traceback (most recent call last):
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/verify.py", line 36, in run_check
+    ok = bool(fn())
+              ^^^^
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/verify.py", line 93, in check_bcast
+    y = jax.block_until_ready(mpi4jax.bcast(send, root=0, comm=comm))
+                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/mpi4jax-src/mpi4jax/_src/validation.py", line 90, in wrapped
+    return function(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/mpi4jax-src/mpi4jax/_src/collective_ops/bcast.py", line 70, in bcast
+    res = mpi_bcast_p.bind(x, root=root, comm=comm)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/venvs/jax-oneapi-0.12.1/lib/python3.12/site-packages/jax/_src/core.py", line 676, in bind
+    return self.bind_with_trace(prev_trace, args, avals, params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/venvs/jax-oneapi-0.12.1/lib/python3.12/site-packages/jax/_src/core.py", line 684, in bind_with_trace
+    return trace.process_primitive(self, args, params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/venvs/jax-oneapi-0.12.1/lib/python3.12/site-packages/jax/_src/core.py", line 1265, in process_primitive
+    return primitive.impl(*args, **params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/venvs/jax-oneapi-0.12.1/lib/python3.12/site-packages/jax/_src/dispatch.py", line 89, in apply_primitive
+    outs = fun(*args)
+           ^^^^^^^^^^
+jax.errors.JaxRuntimeError: NOT_FOUND: No FFI handler registered for mpi_bcast_ffi on a platform SYCL (canonical sycl)
+--------------------
+For simplicity, JAX has removed its internal frames from the traceback of the following exception. Set JAX_TRACEBACK_FILTERING=off to include these.
+[1] bcast match=False
+Traceback (most recent call last):
+Traceback (most recent call last):
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/verify.py", line 36, in run_check
+    ok = bool(fn())
+              ^^^^
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/verify.py", line 93, in check_bcast
+    y = jax.block_until_ready(mpi4jax.bcast(send, root=0, comm=comm))
+                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/mpi4jax-src/mpi4jax/_src/validation.py", line 90, in wrapped
+    return function(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/mpi4jax-src/mpi4jax/_src/collective_ops/bcast.py", line 70, in bcast
+    res = mpi_bcast_p.bind(x, root=root, comm=comm)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/venvs/jax-oneapi-0.12.1/lib/python3.12/site-packages/jax/_src/core.py", line 676, in bind
+    return self.bind_with_trace(prev_trace, args, avals, params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/venvs/jax-oneapi-0.12.1/lib/python3.12/site-packages/jax/_src/core.py", line 684, in bind_with_trace
+    return trace.process_primitive(self, args, params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/venvs/jax-oneapi-0.12.1/lib/python3.12/site-packages/jax/_src/core.py", line 1265, in process_primitive
+    return primitive.impl(*args, **params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/venvs/jax-oneapi-0.12.1/lib/python3.12/site-packages/jax/_src/dispatch.py", line 89, in apply_primitive
+    outs = fun(*args)
+           ^^^^^^^^^^
+jax.errors.JaxRuntimeError: NOT_FOUND: No FFI handler registered for mpi_bcast_ffi on a platform SYCL (canonical sycl)
+--------------------
+For simplicity, JAX has removed its internal frames from the traceback of the following exception. Set JAX_TRACEBACK_FILTERING=off to include these.
+[0] bcast match=False
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/verify.py", line 36, in run_check
+    ok = bool(fn())
+              ^^^^
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/verify.py", line 98, in check_gather
+    y = jax.block_until_ready(mpi4jax.gather(local, root=0, comm=comm))
+                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/mpi4jax-src/mpi4jax/_src/validation.py", line 90, in wrapped
+    return function(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/mpi4jax-src/mpi4jax/_src/collective_ops/gather.py", line 80, in gather
+    res = mpi_gather_p.bind(
+          ^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/venvs/jax-oneapi-0.12.1/lib/python3.12/site-packages/jax/_src/core.py", line 676, in bind
+    return self.bind_with_trace(prev_trace, args, avals, params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/venvs/jax-oneapi-0.12.1/lib/python3.12/site-packages/jax/_src/core.py", line 684, in bind_with_trace
+    return trace.process_primitive(self, args, params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/venvs/jax-oneapi-0.12.1/lib/python3.12/site-packages/jax/_src/core.py", line 1265, in process_primitive
+    return primitive.impl(*args, **params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/venvs/jax-oneapi-0.12.1/lib/python3.12/site-packages/jax/_src/dispatch.py", line 89, in apply_primitive
+    outs = fun(*args)
+           ^^^^^^^^^^
+jax.errors.JaxRuntimeError: NOT_FOUND: No FFI handler registered for mpi_gather_ffi on a platform SYCL (canonical sycl)
+--------------------
+For simplicity, JAX has removed its internal frames from the traceback of the following exception. Set JAX_TRACEBACK_FILTERING=off to include these.
+[1] gather match=False
+Traceback (most recent call last):
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/verify.py", line 36, in run_check
+    ok = bool(fn())
+              ^^^^
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/verify.py", line 98, in check_gather
+    y = jax.block_until_ready(mpi4jax.gather(local, root=0, comm=comm))
+                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/mpi4jax-src/mpi4jax/_src/validation.py", line 90, in wrapped
+    return function(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/mpi4jax-src/mpi4jax/_src/collective_ops/gather.py", line 80, in gather
+    res = mpi_gather_p.bind(
+          ^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/venvs/jax-oneapi-0.12.1/lib/python3.12/site-packages/jax/_src/core.py", line 676, in bind
+    return self.bind_with_trace(prev_trace, args, avals, params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/venvs/jax-oneapi-0.12.1/lib/python3.12/site-packages/jax/_src/core.py", line 684, in bind_with_trace
+    return trace.process_primitive(self, args, params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/venvs/jax-oneapi-0.12.1/lib/python3.12/site-packages/jax/_src/core.py", line 1265, in process_primitive
+    return primitive.impl(*args, **params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/venvs/jax-oneapi-0.12.1/lib/python3.12/site-packages/jax/_src/dispatch.py", line 89, in apply_primitive
+    outs = fun(*args)
+           ^^^^^^^^^^
+jax.errors.JaxRuntimeError: NOT_FOUND: No FFI handler registered for mpi_gather_ffi on a platform SYCL (canonical sycl)
+--------------------
+For simplicity, JAX has removed its internal frames from the traceback of the following exception. Set JAX_TRACEBACK_FILTERING=off to include these.
+[0] gather match=False
+Traceback (most recent call last):
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/verify.py", line 36, in run_check
+    ok = bool(fn())
+              ^^^^
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/verify.py", line 111, in check_scatter
+    y = jax.block_until_ready(mpi4jax.scatter(x, root=0, comm=comm))
+                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/mpi4jax-src/mpi4jax/_src/validation.py", line 90, in wrapped
+    return function(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/mpi4jax-src/mpi4jax/_src/collective_ops/scatter.py", line 88, in scatter
+    return mpi_scatter_p.bind(
+           ^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/venvs/jax-oneapi-0.12.1/lib/python3.12/site-packages/jax/_src/core.py", line 676, in bind
+    return self.bind_with_trace(prev_trace, args, avals, params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/venvs/jax-oneapi-0.12.1/lib/python3.12/site-packages/jax/_src/core.py", line 684, in bind_with_trace
+    return trace.process_primitive(self, args, params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/venvs/jax-oneapi-0.12.1/lib/python3.12/site-packages/jax/_src/core.py", line 1265, in process_primitive
+    return primitive.impl(*args, **params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/venvs/jax-oneapi-0.12.1/lib/python3.12/site-packages/jax/_src/dispatch.py", line 89, in apply_primitive
+    outs = fun(*args)
+           ^^^^^^^^^^
+jax.errors.JaxRuntimeError: NOT_FOUND: No FFI handler registered for mpi_scatter_ffi on a platform SYCL (canonical sycl)
+--------------------
+For simplicity, JAX has removed its internal frames from the traceback of the following exception. Set JAX_TRACEBACK_FILTERING=off to include these.
+[0] scatter match=False
+Traceback (most recent call last):
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/verify.py", line 36, in run_check
+    ok = bool(fn())
+              ^^^^
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/verify.py", line 116, in check_reduce
+    y = jax.block_until_ready(mpi4jax.reduce(local, MPI.SUM, root=0, comm=comm))
+                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/mpi4jax-src/mpi4jax/_src/validation.py", line 90, in wrapped
+    return function(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/mpi4jax-src/mpi4jax/_src/collective_ops/reduce.py", line 68, in reduce
+    res = mpi_reduce_p.bind(x, op=op, root=root, comm=comm)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/venvs/jax-oneapi-0.12.1/lib/python3.12/site-packages/jax/_src/core.py", line 676, in bind
+    return self.bind_with_trace(prev_trace, args, avals, params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/venvs/jax-oneapi-0.12.1/lib/python3.12/site-packages/jax/_src/core.py", line 684, in bind_with_trace
+    return trace.process_primitive(self, args, params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/venvs/jax-oneapi-0.12.1/lib/python3.12/site-packages/jax/_src/core.py", line 1265, in process_primitive
+    return primitive.impl(*args, **params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/venvs/jax-oneapi-0.12.1/lib/python3.12/site-packages/jax/_src/dispatch.py", line 89, in apply_primitive
+    outs = fun(*args)
+           ^^^^^^^^^^
+jax.errors.JaxRuntimeError: NOT_FOUND: No FFI handler registered for mpi_reduce_ffi on a platform SYCL (canonical sycl)
+--------------------
+For simplicity, JAX has removed its internal frames from the traceback of the following exception. Set JAX_TRACEBACK_FILTERING=off to include these.
+[0] reduce match=False
+Traceback (most recent call last):
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/verify.py", line 36, in run_check
+    ok = bool(fn())
+              ^^^^
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/verify.py", line 123, in check_scan
+    y = jax.block_until_ready(mpi4jax.scan(local, MPI.SUM, comm=comm))
+                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/mpi4jax-src/mpi4jax/_src/validation.py", line 90, in wrapped
+    return function(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/mpi4jax-src/mpi4jax/_src/collective_ops/scan.py", line 63, in scan
+    return mpi_scan_p.bind(x, op=op, comm=comm)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/venvs/jax-oneapi-0.12.1/lib/python3.12/site-packages/jax/_src/core.py", line 676, in bind
+    return self.bind_with_trace(prev_trace, args, avals, params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/venvs/jax-oneapi-0.12.1/lib/python3.12/site-packages/jax/_src/core.py", line 684, in bind_with_trace
+    return trace.process_primitive(self, args, params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/venvs/jax-oneapi-0.12.1/lib/python3.12/site-packages/jax/_src/core.py", line 1265, in process_primitive
+    return primitive.impl(*args, **params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/venvs/jax-oneapi-0.12.1/lib/python3.12/site-packages/jax/_src/dispatch.py", line 89, in apply_primitive
+    outs = fun(*args)
+           ^^^^^^^^^^
+jax.errors.JaxRuntimeError: NOT_FOUND: No FFI handler registered for mpi_scan_ffi on a platform SYCL (canonical sycl)
+--------------------
+For simplicity, JAX has removed its internal frames from the traceback of the following exception. Set JAX_TRACEBACK_FILTERING=off to include these.
+[0] scan match=False
+Traceback (most recent call last):
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/verify.py", line 36, in run_check
+    ok = bool(fn())
+              ^^^^
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/verify.py", line 137, in check_send_recv
+    mpi4jax.send(msg_out, 1, tag=11, comm=comm)
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/mpi4jax-src/mpi4jax/_src/validation.py", line 90, in wrapped
+    return function(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/mpi4jax-src/mpi4jax/_src/collective_ops/send.py", line 68, in send
+    return mpi_send_p.bind(x, dest=dest, tag=tag, comm=comm)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/venvs/jax-oneapi-0.12.1/lib/python3.12/site-packages/jax/_src/core.py", line 676, in bind
+    return self.bind_with_trace(prev_trace, args, avals, params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/venvs/jax-oneapi-0.12.1/lib/python3.12/site-packages/jax/_src/core.py", line 684, in bind_with_trace
+    return trace.process_primitive(self, args, params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/venvs/jax-oneapi-0.12.1/lib/python3.12/site-packages/jax/_src/core.py", line 1265, in process_primitive
+    return primitive.impl(*args, **params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/venvs/jax-oneapi-0.12.1/lib/python3.12/site-packages/jax/_src/dispatch.py", line 89, in apply_primitive
+    outs = fun(*args)
+           ^^^^^^^^^^
+jax.errors.JaxRuntimeError: NOT_FOUND: No FFI handler registered for mpi_send_ffi on a platform SYCL (canonical sycl)
+--------------------
+For simplicity, JAX has removed its internal frames from the traceback of the following exception. Set JAX_TRACEBACK_FILTERING=off to include these.
+[0] send_recv match=False
+Traceback (most recent call last):
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/verify.py", line 36, in run_check
+    ok = bool(fn())
+              ^^^^
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/verify.py", line 149, in check_sendrecv
+    mpi4jax.sendrecv(msg_out, tmpl, source=1 - rank, dest=1 - rank,
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/mpi4jax-src/mpi4jax/_src/validation.py", line 90, in wrapped
+    return function(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/mpi4jax-src/mpi4jax/_src/collective_ops/sendrecv.py", line 94, in sendrecv
+    return mpi_sendrecv_p.bind(
+           ^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/venvs/jax-oneapi-0.12.1/lib/python3.12/site-packages/jax/_src/core.py", line 676, in bind
+    return self.bind_with_trace(prev_trace, args, avals, params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/venvs/jax-oneapi-0.12.1/lib/python3.12/site-packages/jax/_src/core.py", line 684, in bind_with_trace
+    return trace.process_primitive(self, args, params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/venvs/jax-oneapi-0.12.1/lib/python3.12/site-packages/jax/_src/core.py", line 1265, in process_primitive
+    return primitive.impl(*args, **params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/venvs/jax-oneapi-0.12.1/lib/python3.12/site-packages/jax/_src/dispatch.py", line 89, in apply_primitive
+    outs = fun(*args)
+           ^^^^^^^^^^
+Traceback (most recent call last):
+jax.errors.JaxRuntimeError: NOT_FOUND: No FFI handler registered for mpi_sendrecv_ffi on a platform SYCL (canonical sycl)
+--------------------
+For simplicity, JAX has removed its internal frames from the traceback of the following exception. Set JAX_TRACEBACK_FILTERING=off to include these.
+[0] sendrecv match=False
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/verify.py", line 36, in run_check
+    ok = bool(fn())
+              ^^^^
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/verify.py", line 111, in check_scatter
+    y = jax.block_until_ready(mpi4jax.scatter(x, root=0, comm=comm))
+                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/mpi4jax-src/mpi4jax/_src/validation.py", line 90, in wrapped
+    return function(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/mpi4jax-src/mpi4jax/_src/collective_ops/scatter.py", line 88, in scatter
+    return mpi_scatter_p.bind(
+           ^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/venvs/jax-oneapi-0.12.1/lib/python3.12/site-packages/jax/_src/core.py", line 676, in bind
+    return self.bind_with_trace(prev_trace, args, avals, params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/venvs/jax-oneapi-0.12.1/lib/python3.12/site-packages/jax/_src/core.py", line 684, in bind_with_trace
+    return trace.process_primitive(self, args, params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/venvs/jax-oneapi-0.12.1/lib/python3.12/site-packages/jax/_src/core.py", line 1265, in process_primitive
+    return primitive.impl(*args, **params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/venvs/jax-oneapi-0.12.1/lib/python3.12/site-packages/jax/_src/dispatch.py", line 89, in apply_primitive
+    outs = fun(*args)
+           ^^^^^^^^^^
+jax.errors.JaxRuntimeError: NOT_FOUND: No FFI handler registered for mpi_scatter_ffi on a platform SYCL (canonical sycl)
+--------------------
+For simplicity, JAX has removed its internal frames from the traceback of the following exception. Set JAX_TRACEBACK_FILTERING=off to include these.
+[1] scatter match=False
+Traceback (most recent call last):
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/verify.py", line 36, in run_check
+    ok = bool(fn())
+              ^^^^
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/verify.py", line 155, in check_barrier
+    mpi4jax.barrier(comm=comm)
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/mpi4jax-src/mpi4jax/_src/validation.py", line 90, in wrapped
+    return function(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/mpi4jax-src/mpi4jax/_src/collective_ops/barrier.py", line 56, in barrier
+    return mpi_barrier_p.bind(comm=comm)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/venvs/jax-oneapi-0.12.1/lib/python3.12/site-packages/jax/_src/core.py", line 676, in bind
+    return self.bind_with_trace(prev_trace, args, avals, params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/venvs/jax-oneapi-0.12.1/lib/python3.12/site-packages/jax/_src/core.py", line 684, in bind_with_trace
+    return trace.process_primitive(self, args, params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/venvs/jax-oneapi-0.12.1/lib/python3.12/site-packages/jax/_src/core.py", line 1265, in process_primitive
+    return primitive.impl(*args, **params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/venvs/jax-oneapi-0.12.1/lib/python3.12/site-packages/jax/_src/dispatch.py", line 89, in apply_primitive
+    outs = fun(*args)
+           ^^^^^^^^^^
+jax.errors.JaxRuntimeError: NOT_FOUND: No FFI handler registered for mpi_barrier_ffi on a platform SYCL (canonical sycl)
+--------------------
+For simplicity, JAX has removed its internal frames from the traceback of the following exception. Set JAX_TRACEBACK_FILTERING=off to include these.
+[0] barrier ok=False
+Traceback (most recent call last):
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/verify.py", line 36, in run_check
+    ok = bool(fn())
+              ^^^^
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/verify.py", line 116, in check_reduce
+    y = jax.block_until_ready(mpi4jax.reduce(local, MPI.SUM, root=0, comm=comm))
+                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/mpi4jax-src/mpi4jax/_src/validation.py", line 90, in wrapped
+    return function(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/mpi4jax-src/mpi4jax/_src/collective_ops/reduce.py", line 68, in reduce
+    res = mpi_reduce_p.bind(x, op=op, root=root, comm=comm)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/venvs/jax-oneapi-0.12.1/lib/python3.12/site-packages/jax/_src/core.py", line 676, in bind
+    return self.bind_with_trace(prev_trace, args, avals, params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/venvs/jax-oneapi-0.12.1/lib/python3.12/site-packages/jax/_src/core.py", line 684, in bind_with_trace
+    return trace.process_primitive(self, args, params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/venvs/jax-oneapi-0.12.1/lib/python3.12/site-packages/jax/_src/core.py", line 1265, in process_primitive
+    return primitive.impl(*args, **params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/venvs/jax-oneapi-0.12.1/lib/python3.12/site-packages/jax/_src/dispatch.py", line 89, in apply_primitive
+    outs = fun(*args)
+           ^^^^^^^^^^
+jax.errors.JaxRuntimeError: NOT_FOUND: No FFI handler registered for mpi_reduce_ffi on a platform SYCL (canonical sycl)
+--------------------
+For simplicity, JAX has removed its internal frames from the traceback of the following exception. Set JAX_TRACEBACK_FILTERING=off to include these.
+[1] reduce match=False
+[0] START allreduce eager input=1MiB/rank
+Traceback (most recent call last):
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/verify.py", line 36, in run_check
+    ok = bool(fn())
+              ^^^^
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/verify.py", line 123, in check_scan
+    y = jax.block_until_ready(mpi4jax.scan(local, MPI.SUM, comm=comm))
+                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/mpi4jax-src/mpi4jax/_src/validation.py", line 90, in wrapped
+    return function(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/mpi4jax-src/mpi4jax/_src/collective_ops/scan.py", line 63, in scan
+    return mpi_scan_p.bind(x, op=op, comm=comm)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/venvs/jax-oneapi-0.12.1/lib/python3.12/site-packages/jax/_src/core.py", line 676, in bind
+    return self.bind_with_trace(prev_trace, args, avals, params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/venvs/jax-oneapi-0.12.1/lib/python3.12/site-packages/jax/_src/core.py", line 684, in bind_with_trace
+    return trace.process_primitive(self, args, params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/venvs/jax-oneapi-0.12.1/lib/python3.12/site-packages/jax/_src/core.py", line 1265, in process_primitive
+    return primitive.impl(*args, **params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/venvs/jax-oneapi-0.12.1/lib/python3.12/site-packages/jax/_src/dispatch.py", line 89, in apply_primitive
+    outs = fun(*args)
+           ^^^^^^^^^^
+jax.errors.JaxRuntimeError: NOT_FOUND: No FFI handler registered for mpi_scan_ffi on a platform SYCL (canonical sycl)
+--------------------
+For simplicity, JAX has removed its internal frames from the traceback of the following exception. Set JAX_TRACEBACK_FILTERING=off to include these.
+[1] scan match=False
+Traceback (most recent call last):
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/verify.py", line 36, in run_check
+    ok = bool(fn())
+              ^^^^
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/verify.py", line 198, in <lambda>
+    run_check(label, lambda: check_payload(apply, data, expected))
+                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/verify.py", line 176, in check_payload
+    result = jax.block_until_ready(op(data))
+                                   ^^^^^^^^
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/verify.py", line 186, in <lambda>
+    ("allreduce", lambda x: mpi4jax.allreduce(x, comm=comm, op=MPI.SUM),
+                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/mpi4jax-src/mpi4jax/_src/validation.py", line 90, in wrapped
+    return function(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/mpi4jax-src/mpi4jax/_src/collective_ops/allreduce.py", line 70, in allreduce
+    return mpi_allreduce_p.bind(x, op=op, comm=comm, transpose=False)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/venvs/jax-oneapi-0.12.1/lib/python3.12/site-packages/jax/_src/core.py", line 676, in bind
+    return self.bind_with_trace(prev_trace, args, avals, params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/venvs/jax-oneapi-0.12.1/lib/python3.12/site-packages/jax/_src/core.py", line 684, in bind_with_trace
+    return trace.process_primitive(self, args, params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/venvs/jax-oneapi-0.12.1/lib/python3.12/site-packages/jax/_src/core.py", line 1265, in process_primitive
+    return primitive.impl(*args, **params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/venvs/jax-oneapi-0.12.1/lib/python3.12/site-packages/jax/_src/dispatch.py", line 89, in apply_primitive
+    outs = fun(*args)
+           ^^^^^^^^^^
+jax.errors.JaxRuntimeError: NOT_FOUND: No FFI handler registered for mpi_allreduce_ffi on a platform SYCL (canonical sycl)
+--------------------
+For simplicity, JAX has removed its internal frames from the traceback of the following exception. Set JAX_TRACEBACK_FILTERING=off to include these.
+[0] allreduce eager input=1MiB/rank match=False
+[0] START allreduce jit input=1MiB/rank
+Traceback (most recent call last):
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/verify.py", line 36, in run_check
+    ok = bool(fn())
+              ^^^^
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/verify.py", line 198, in <lambda>
+    run_check(label, lambda: check_payload(apply, data, expected))
+                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/verify.py", line 176, in check_payload
+    result = jax.block_until_ready(op(data))
+                                   ^^^^^^^^
+jax.errors.JaxRuntimeError: NOT_FOUND: No FFI handler registered for mpi_allreduce_ffi on a platform SYCL (canonical sycl)
+--------------------
+For simplicity, JAX has removed its internal frames from the traceback of the following exception. Set JAX_TRACEBACK_FILTERING=off to include these.
+[0] allreduce jit input=1MiB/rank match=False
+[0] START allgather eager input=1MiB/rank
+Traceback (most recent call last):
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/verify.py", line 36, in run_check
+    ok = bool(fn())
+              ^^^^
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/verify.py", line 198, in <lambda>
+    run_check(label, lambda: check_payload(apply, data, expected))
+                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/verify.py", line 176, in check_payload
+    result = jax.block_until_ready(op(data))
+                                   ^^^^^^^^
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/verify.py", line 188, in <lambda>
+    ("allgather", lambda x: mpi4jax.allgather(x, comm=comm),
+                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/mpi4jax-src/mpi4jax/_src/validation.py", line 90, in wrapped
+    return function(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/mpi4jax-src/mpi4jax/_src/collective_ops/allgather.py", line 71, in allgather
+    return mpi_allgather_p.bind(
+           ^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/venvs/jax-oneapi-0.12.1/lib/python3.12/site-packages/jax/_src/core.py", line 676, in bind
+    return self.bind_with_trace(prev_trace, args, avals, params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/venvs/jax-oneapi-0.12.1/lib/python3.12/site-packages/jax/_src/core.py", line 684, in bind_with_trace
+    return trace.process_primitive(self, args, params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/venvs/jax-oneapi-0.12.1/lib/python3.12/site-packages/jax/_src/core.py", line 1265, in process_primitive
+    return primitive.impl(*args, **params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/venvs/jax-oneapi-0.12.1/lib/python3.12/site-packages/jax/_src/dispatch.py", line 89, in apply_primitive
+    outs = fun(*args)
+           ^^^^^^^^^^
+jax.errors.JaxRuntimeError: NOT_FOUND: No FFI handler registered for mpi_allgather_ffi on a platform SYCL (canonical sycl)
+--------------------
+For simplicity, JAX has removed its internal frames from the traceback of the following exception. Set JAX_TRACEBACK_FILTERING=off to include these.
+[0] allgather eager input=1MiB/rank match=False
+[0] START allgather jit input=1MiB/rank
+Traceback (most recent call last):
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/verify.py", line 36, in run_check
+    ok = bool(fn())
+              ^^^^
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/verify.py", line 198, in <lambda>
+    run_check(label, lambda: check_payload(apply, data, expected))
+                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/verify.py", line 176, in check_payload
+    result = jax.block_until_ready(op(data))
+                                   ^^^^^^^^
+jax.errors.JaxRuntimeError: NOT_FOUND: No FFI handler registered for mpi_allgather_ffi on a platform SYCL (canonical sycl)
+--------------------
+For simplicity, JAX has removed its internal frames from the traceback of the following exception. Set JAX_TRACEBACK_FILTERING=off to include these.
+[0] allgather jit input=1MiB/rank match=False
+[0] START alltoall eager input=1MiB/rank
+Traceback (most recent call last):
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/verify.py", line 36, in run_check
+    ok = bool(fn())
+              ^^^^
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/verify.py", line 142, in check_send_recv
+    got = jax.block_until_ready(mpi4jax.recv(tmpl, source=0, tag=11, comm=comm))
+                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/mpi4jax-src/mpi4jax/_src/validation.py", line 90, in wrapped
+    return function(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/mpi4jax-src/mpi4jax/_src/collective_ops/recv.py", line 84, in recv
+    return mpi_recv_p.bind(x, source=source, tag=tag, comm=comm, status=status)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/venvs/jax-oneapi-0.12.1/lib/python3.12/site-packages/jax/_src/core.py", line 676, in bind
+    return self.bind_with_trace(prev_trace, args, avals, params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/venvs/jax-oneapi-0.12.1/lib/python3.12/site-packages/jax/_src/core.py", line 684, in bind_with_trace
+    return trace.process_primitive(self, args, params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/venvs/jax-oneapi-0.12.1/lib/python3.12/site-packages/jax/_src/core.py", line 1265, in process_primitive
+    return primitive.impl(*args, **params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/venvs/jax-oneapi-0.12.1/lib/python3.12/site-packages/jax/_src/dispatch.py", line 89, in apply_primitive
+    outs = fun(*args)
+           ^^^^^^^^^^
+jax.errors.JaxRuntimeError: NOT_FOUND: No FFI handler registered for mpi_recv_ffi on a platform SYCL (canonical sycl)
+--------------------
+For simplicity, JAX has removed its internal frames from the traceback of the following exception. Set JAX_TRACEBACK_FILTERING=off to include these.
+[1] send_recv match=False
+Traceback (most recent call last):
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/verify.py", line 36, in run_check
+    ok = bool(fn())
+              ^^^^
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/verify.py", line 198, in <lambda>
+    run_check(label, lambda: check_payload(apply, data, expected))
+                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/verify.py", line 176, in check_payload
+    result = jax.block_until_ready(op(data))
+                                   ^^^^^^^^
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/verify.py", line 190, in <lambda>
+    ("alltoall", lambda x: mpi4jax.alltoall(x, comm=comm),
+                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/mpi4jax-src/mpi4jax/_src/validation.py", line 90, in wrapped
+    return function(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/mpi4jax-src/mpi4jax/_src/collective_ops/alltoall.py", line 71, in alltoall
+    return mpi_alltoall_p.bind(
+           ^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/venvs/jax-oneapi-0.12.1/lib/python3.12/site-packages/jax/_src/core.py", line 676, in bind
+    return self.bind_with_trace(prev_trace, args, avals, params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/venvs/jax-oneapi-0.12.1/lib/python3.12/site-packages/jax/_src/core.py", line 684, in bind_with_trace
+    return trace.process_primitive(self, args, params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/venvs/jax-oneapi-0.12.1/lib/python3.12/site-packages/jax/_src/core.py", line 1265, in process_primitive
+    return primitive.impl(*args, **params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/venvs/jax-oneapi-0.12.1/lib/python3.12/site-packages/jax/_src/dispatch.py", line 89, in apply_primitive
+    outs = fun(*args)
+           ^^^^^^^^^^
+jax.errors.JaxRuntimeError: NOT_FOUND: No FFI handler registered for mpi_alltoall_ffi on a platform SYCL (canonical sycl)
+--------------------
+For simplicity, JAX has removed its internal frames from the traceback of the following exception. Set JAX_TRACEBACK_FILTERING=off to include these.
+[0] alltoall eager input=1MiB/rank match=False
+[0] START alltoall jit input=1MiB/rank
+Traceback (most recent call last):
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/verify.py", line 36, in run_check
+    ok = bool(fn())
+              ^^^^
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/verify.py", line 149, in check_sendrecv
+    mpi4jax.sendrecv(msg_out, tmpl, source=1 - rank, dest=1 - rank,
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/mpi4jax-src/mpi4jax/_src/validation.py", line 90, in wrapped
+    return function(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/mpi4jax-src/mpi4jax/_src/collective_ops/sendrecv.py", line 94, in sendrecv
+    return mpi_sendrecv_p.bind(
+           ^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/venvs/jax-oneapi-0.12.1/lib/python3.12/site-packages/jax/_src/core.py", line 676, in bind
+    return self.bind_with_trace(prev_trace, args, avals, params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/venvs/jax-oneapi-0.12.1/lib/python3.12/site-packages/jax/_src/core.py", line 684, in bind_with_trace
+    return trace.process_primitive(self, args, params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/venvs/jax-oneapi-0.12.1/lib/python3.12/site-packages/jax/_src/core.py", line 1265, in process_primitive
+    return primitive.impl(*args, **params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/venvs/jax-oneapi-0.12.1/lib/python3.12/site-packages/jax/_src/dispatch.py", line 89, in apply_primitive
+    outs = fun(*args)
+           ^^^^^^^^^^
+jax.errors.JaxRuntimeError: NOT_FOUND: No FFI handler registered for mpi_sendrecv_ffi on a platform SYCL (canonical sycl)
+--------------------
+For simplicity, JAX has removed its internal frames from the traceback of the following exception. Set JAX_TRACEBACK_FILTERING=off to include these.
+[1] sendrecv match=False
+Traceback (most recent call last):
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/verify.py", line 36, in run_check
+    ok = bool(fn())
+              ^^^^
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/verify.py", line 198, in <lambda>
+    run_check(label, lambda: check_payload(apply, data, expected))
+                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/verify.py", line 176, in check_payload
+    result = jax.block_until_ready(op(data))
+                                   ^^^^^^^^
+jax.errors.JaxRuntimeError: NOT_FOUND: No FFI handler registered for mpi_alltoall_ffi on a platform SYCL (canonical sycl)
+--------------------
+For simplicity, JAX has removed its internal frames from the traceback of the following exception. Set JAX_TRACEBACK_FILTERING=off to include these.
+[0] alltoall jit input=1MiB/rank match=False
+Traceback (most recent call last):
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/verify.py", line 36, in run_check
+    ok = bool(fn())
+              ^^^^
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/verify.py", line 155, in check_barrier
+    mpi4jax.barrier(comm=comm)
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/mpi4jax-src/mpi4jax/_src/validation.py", line 90, in wrapped
+    return function(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/mpi4jax-src/mpi4jax/_src/collective_ops/barrier.py", line 56, in barrier
+    return mpi_barrier_p.bind(comm=comm)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/venvs/jax-oneapi-0.12.1/lib/python3.12/site-packages/jax/_src/core.py", line 676, in bind
+    return self.bind_with_trace(prev_trace, args, avals, params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/venvs/jax-oneapi-0.12.1/lib/python3.12/site-packages/jax/_src/core.py", line 684, in bind_with_trace
+    return trace.process_primitive(self, args, params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/venvs/jax-oneapi-0.12.1/lib/python3.12/site-packages/jax/_src/core.py", line 1265, in process_primitive
+    return primitive.impl(*args, **params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/venvs/jax-oneapi-0.12.1/lib/python3.12/site-packages/jax/_src/dispatch.py", line 89, in apply_primitive
+    outs = fun(*args)
+           ^^^^^^^^^^
+jax.errors.JaxRuntimeError: NOT_FOUND: No FFI handler registered for mpi_barrier_ffi on a platform SYCL (canonical sycl)
+--------------------
+For simplicity, JAX has removed its internal frames from the traceback of the following exception. Set JAX_TRACEBACK_FILTERING=off to include these.
+[1] barrier ok=False
+[1] START allreduce eager input=1MiB/rank
+Traceback (most recent call last):
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/verify.py", line 36, in run_check
+    ok = bool(fn())
+              ^^^^
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/verify.py", line 198, in <lambda>
+    run_check(label, lambda: check_payload(apply, data, expected))
+                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/verify.py", line 176, in check_payload
+    result = jax.block_until_ready(op(data))
+                                   ^^^^^^^^
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/verify.py", line 186, in <lambda>
+    ("allreduce", lambda x: mpi4jax.allreduce(x, comm=comm, op=MPI.SUM),
+                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/mpi4jax-src/mpi4jax/_src/validation.py", line 90, in wrapped
+    return function(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/mpi4jax-src/mpi4jax/_src/collective_ops/allreduce.py", line 70, in allreduce
+    return mpi_allreduce_p.bind(x, op=op, comm=comm, transpose=False)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/venvs/jax-oneapi-0.12.1/lib/python3.12/site-packages/jax/_src/core.py", line 676, in bind
+    return self.bind_with_trace(prev_trace, args, avals, params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/venvs/jax-oneapi-0.12.1/lib/python3.12/site-packages/jax/_src/core.py", line 684, in bind_with_trace
+    return trace.process_primitive(self, args, params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/venvs/jax-oneapi-0.12.1/lib/python3.12/site-packages/jax/_src/core.py", line 1265, in process_primitive
+    return primitive.impl(*args, **params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/venvs/jax-oneapi-0.12.1/lib/python3.12/site-packages/jax/_src/dispatch.py", line 89, in apply_primitive
+    outs = fun(*args)
+           ^^^^^^^^^^
+[1] allreduce eager input=1MiB/rank match=Falsejax.errors.JaxRuntimeError: NOT_FOUND: No FFI handler registered for mpi_allreduce_ffi on a platform SYCL (canonical sycl)
+--------------------
+For simplicity, JAX has removed its internal frames from the traceback of the following exception. Set JAX_TRACEBACK_FILTERING=off to include these.
+
+[1] START allreduce jit input=1MiB/rank
+Traceback (most recent call last):
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/verify.py", line 36, in run_check
+    ok = bool(fn())
+              ^^^^
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/verify.py", line 198, in <lambda>
+    run_check(label, lambda: check_payload(apply, data, expected))
+                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/verify.py", line 176, in check_payload
+    result = jax.block_until_ready(op(data))
+                                   ^^^^^^^^
+jax.errors.JaxRuntimeError: NOT_FOUND: No FFI handler registered for mpi_allreduce_ffi on a platform SYCL (canonical sycl)
+--------------------
+For simplicity, JAX has removed its internal frames from the traceback of the following exception. Set JAX_TRACEBACK_FILTERING=off to include these.
+[1] allreduce jit input=1MiB/rank match=False
+[1] START allgather eager input=1MiB/rank
+Traceback (most recent call last):
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/verify.py", line 36, in run_check
+    ok = bool(fn())
+              ^^^^
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/verify.py", line 198, in <lambda>
+    run_check(label, lambda: check_payload(apply, data, expected))
+                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/verify.py", line 176, in check_payload
+    result = jax.block_until_ready(op(data))
+                                   ^^^^^^^^
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/verify.py", line 188, in <lambda>
+    ("allgather", lambda x: mpi4jax.allgather(x, comm=comm),
+                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/mpi4jax-src/mpi4jax/_src/validation.py", line 90, in wrapped
+    return function(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/mpi4jax-src/mpi4jax/_src/collective_ops/allgather.py", line 71, in allgather
+    return mpi_allgather_p.bind(
+           ^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/venvs/jax-oneapi-0.12.1/lib/python3.12/site-packages/jax/_src/core.py", line 676, in bind
+    return self.bind_with_trace(prev_trace, args, avals, params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/venvs/jax-oneapi-0.12.1/lib/python3.12/site-packages/jax/_src/core.py", line 684, in bind_with_trace
+    return trace.process_primitive(self, args, params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/venvs/jax-oneapi-0.12.1/lib/python3.12/site-packages/jax/_src/core.py", line 1265, in process_primitive
+    return primitive.impl(*args, **params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/venvs/jax-oneapi-0.12.1/lib/python3.12/site-packages/jax/_src/dispatch.py", line 89, in apply_primitive
+    outs = fun(*args)
+           ^^^^^^^^^^
+jax.errors.JaxRuntimeError: NOT_FOUND: No FFI handler registered for mpi_allgather_ffi on a platform SYCL (canonical sycl)
+--------------------
+For simplicity, JAX has removed its internal frames from the traceback of the following exception. Set JAX_TRACEBACK_FILTERING=off to include these.
+[1] allgather eager input=1MiB/rank match=False
+[1] START allgather jit input=1MiB/rank
+Traceback (most recent call last):
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/verify.py", line 36, in run_check
+    ok = bool(fn())
+              ^^^^
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/verify.py", line 198, in <lambda>
+    run_check(label, lambda: check_payload(apply, data, expected))
+                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/verify.py", line 176, in check_payload
+    result = jax.block_until_ready(op(data))
+                                   ^^^^^^^^
+jax.errors.JaxRuntimeError: NOT_FOUND: No FFI handler registered for mpi_allgather_ffi on a platform SYCL (canonical sycl)
+--------------------
+For simplicity, JAX has removed its internal frames from the traceback of the following exception. Set JAX_TRACEBACK_FILTERING=off to include these.
+[1] allgather jit input=1MiB/rank match=False
+[1] START alltoall eager input=1MiB/rank
+Traceback (most recent call last):
+[1] alltoall eager input=1MiB/rank match=False
+[1] START alltoall jit input=1MiB/rank
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/verify.py", line 36, in run_check
+    ok = bool(fn())
+              ^^^^
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/verify.py", line 198, in <lambda>
+    run_check(label, lambda: check_payload(apply, data, expected))
+                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/verify.py", line 176, in check_payload
+    result = jax.block_until_ready(op(data))
+                                   ^^^^^^^^
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/verify.py", line 190, in <lambda>
+    ("alltoall", lambda x: mpi4jax.alltoall(x, comm=comm),
+                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/mpi4jax-src/mpi4jax/_src/validation.py", line 90, in wrapped
+    return function(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/mpi4jax-src/mpi4jax/_src/collective_ops/alltoall.py", line 71, in alltoall
+    return mpi_alltoall_p.bind(
+           ^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/venvs/jax-oneapi-0.12.1/lib/python3.12/site-packages/jax/_src/core.py", line 676, in bind
+    return self.bind_with_trace(prev_trace, args, avals, params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/venvs/jax-oneapi-0.12.1/lib/python3.12/site-packages/jax/_src/core.py", line 684, in bind_with_trace
+    return trace.process_primitive(self, args, params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/venvs/jax-oneapi-0.12.1/lib/python3.12/site-packages/jax/_src/core.py", line 1265, in process_primitive
+    return primitive.impl(*args, **params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/venvs/jax-oneapi-0.12.1/lib/python3.12/site-packages/jax/_src/dispatch.py", line 89, in apply_primitive
+    outs = fun(*args)
+           ^^^^^^^^^^
+jax.errors.JaxRuntimeError: NOT_FOUND: No FFI handler registered for mpi_alltoall_ffi on a platform SYCL (canonical sycl)
+--------------------
+For simplicity, JAX has removed its internal frames from the traceback of the following exception. Set JAX_TRACEBACK_FILTERING=off to include these.
+Traceback (most recent call last):
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/verify.py", line 36, in run_check
+    ok = bool(fn())
+              ^^^^
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/verify.py", line 198, in <lambda>
+    run_check(label, lambda: check_payload(apply, data, expected))
+                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/verify.py", line 176, in check_payload
+    result = jax.block_until_ready(op(data))
+                                   ^^^^^^^^
+jax.errors.JaxRuntimeError: NOT_FOUND: No FFI handler registered for mpi_alltoall_ffi on a platform SYCL (canonical sycl)
+--------------------
+For simplicity, JAX has removed its internal frames from the traceback of the following exception. Set JAX_TRACEBACK_FILTERING=off to include these.
+[1] alltoall jit input=1MiB/rank match=False
+[0] START allreduce eager input=16MiB/rank
+Traceback (most recent call last):
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/verify.py", line 36, in run_check
+    ok = bool(fn())
+              ^^^^
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/verify.py", line 198, in <lambda>
+    run_check(label, lambda: check_payload(apply, data, expected))
+                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/verify.py", line 176, in check_payload
+    result = jax.block_until_ready(op(data))
+                                   ^^^^^^^^
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/verify.py", line 186, in <lambda>
+    ("allreduce", lambda x: mpi4jax.allreduce(x, comm=comm, op=MPI.SUM),
+                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/mpi4jax-src/mpi4jax/_src/validation.py", line 90, in wrapped
+    return function(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/mpi4jax-src/mpi4jax/_src/collective_ops/allreduce.py", line 70, in allreduce
+    return mpi_allreduce_p.bind(x, op=op, comm=comm, transpose=False)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/venvs/jax-oneapi-0.12.1/lib/python3.12/site-packages/jax/_src/core.py", line 676, in bind
+    return self.bind_with_trace(prev_trace, args, avals, params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/venvs/jax-oneapi-0.12.1/lib/python3.12/site-packages/jax/_src/core.py", line 684, in bind_with_trace
+    return trace.process_primitive(self, args, params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/venvs/jax-oneapi-0.12.1/lib/python3.12/site-packages/jax/_src/core.py", line 1265, in process_primitive
+    return primitive.impl(*args, **params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/venvs/jax-oneapi-0.12.1/lib/python3.12/site-packages/jax/_src/dispatch.py", line 89, in apply_primitive
+    outs = fun(*args)
+           ^^^^^^^^^^
+jax.errors.JaxRuntimeError: NOT_FOUND: No FFI handler registered for mpi_allreduce_ffi on a platform SYCL (canonical sycl)
+--------------------
+For simplicity, JAX has removed its internal frames from the traceback of the following exception. Set JAX_TRACEBACK_FILTERING=off to include these.
+[0] allreduce eager input=16MiB/rank match=False
+[0] START allreduce jit input=16MiB/rank
+Traceback (most recent call last):
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/verify.py", line 36, in run_check
+    ok = bool(fn())
+              ^^^^
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/verify.py", line 198, in <lambda>
+    run_check(label, lambda: check_payload(apply, data, expected))
+                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/verify.py", line 176, in check_payload
+    result = jax.block_until_ready(op(data))
+                                   ^^^^^^^^
+jax.errors.JaxRuntimeError: NOT_FOUND: No FFI handler registered for mpi_allreduce_ffi on a platform SYCL (canonical sycl)
+--------------------
+For simplicity, JAX has removed its internal frames from the traceback of the following exception. Set JAX_TRACEBACK_FILTERING=off to include these.
+[0] allreduce jit input=16MiB/rank match=False
+[0] START allgather eager input=16MiB/rank
+Traceback (most recent call last):
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/verify.py", line 36, in run_check
+    ok = bool(fn())
+              ^^^^
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/verify.py", line 198, in <lambda>
+    run_check(label, lambda: check_payload(apply, data, expected))
+                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/verify.py", line 176, in check_payload
+    result = jax.block_until_ready(op(data))
+                                   ^^^^^^^^
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/verify.py", line 188, in <lambda>
+    ("allgather", lambda x: mpi4jax.allgather(x, comm=comm),
+                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/mpi4jax-src/mpi4jax/_src/validation.py", line 90, in wrapped
+    return function(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/mpi4jax-src/mpi4jax/_src/collective_ops/allgather.py", line 71, in allgather
+    return mpi_allgather_p.bind(
+           ^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/venvs/jax-oneapi-0.12.1/lib/python3.12/site-packages/jax/_src/core.py", line 676, in bind
+    return self.bind_with_trace(prev_trace, args, avals, params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/venvs/jax-oneapi-0.12.1/lib/python3.12/site-packages/jax/_src/core.py", line 684, in bind_with_trace
+    return trace.process_primitive(self, args, params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/venvs/jax-oneapi-0.12.1/lib/python3.12/site-packages/jax/_src/core.py", line 1265, in process_primitive
+    return primitive.impl(*args, **params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/venvs/jax-oneapi-0.12.1/lib/python3.12/site-packages/jax/_src/dispatch.py", line 89, in apply_primitive
+    outs = fun(*args)
+           ^^^^^^^^^^
+jax.errors.JaxRuntimeError: NOT_FOUND: No FFI handler registered for mpi_allgather_ffi on a platform SYCL (canonical sycl)
+--------------------
+For simplicity, JAX has removed its internal frames from the traceback of the following exception. Set JAX_TRACEBACK_FILTERING=off to include these.
+[0] allgather eager input=16MiB/rank match=False
+[0] START allgather jit input=16MiB/rank
+Traceback (most recent call last):
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/verify.py", line 36, in run_check
+    ok = bool(fn())
+              ^^^^
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/verify.py", line 198, in <lambda>
+    run_check(label, lambda: check_payload(apply, data, expected))
+                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/verify.py", line 176, in check_payload
+    result = jax.block_until_ready(op(data))
+                                   ^^^^^^^^
+jax.errors.JaxRuntimeError: NOT_FOUND: No FFI handler registered for mpi_allgather_ffi on a platform SYCL (canonical sycl)
+--------------------
+For simplicity, JAX has removed its internal frames from the traceback of the following exception. Set JAX_TRACEBACK_FILTERING=off to include these.
+[0] allgather jit input=16MiB/rank match=False
+[0] START alltoall eager input=16MiB/rank
+Traceback (most recent call last):
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/verify.py", line 36, in run_check
+    ok = bool(fn())
+              ^^^^
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/verify.py", line 198, in <lambda>
+    run_check(label, lambda: check_payload(apply, data, expected))
+                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/verify.py", line 176, in check_payload
+    result = jax.block_until_ready(op(data))
+                                   ^^^^^^^^
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/verify.py", line 190, in <lambda>
+    ("alltoall", lambda x: mpi4jax.alltoall(x, comm=comm),
+                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/mpi4jax-src/mpi4jax/_src/validation.py", line 90, in wrapped
+    return function(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/mpi4jax-src/mpi4jax/_src/collective_ops/alltoall.py", line 71, in alltoall
+    return mpi_alltoall_p.bind(
+           ^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/venvs/jax-oneapi-0.12.1/lib/python3.12/site-packages/jax/_src/core.py", line 676, in bind
+    return self.bind_with_trace(prev_trace, args, avals, params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/venvs/jax-oneapi-0.12.1/lib/python3.12/site-packages/jax/_src/core.py", line 684, in bind_with_trace
+    return trace.process_primitive(self, args, params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/venvs/jax-oneapi-0.12.1/lib/python3.12/site-packages/jax/_src/core.py", line 1265, in process_primitive
+    return primitive.impl(*args, **params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/venvs/jax-oneapi-0.12.1/lib/python3.12/site-packages/jax/_src/dispatch.py", line 89, in apply_primitive
+    outs = fun(*args)
+           ^^^^^^^^^^
+jax.errors.JaxRuntimeError: NOT_FOUND: No FFI handler registered for mpi_alltoall_ffi on a platform SYCL (canonical sycl)
+--------------------
+For simplicity, JAX has removed its internal frames from the traceback of the following exception. Set JAX_TRACEBACK_FILTERING=off to include these.
+[0] alltoall eager input=16MiB/rank match=False
+[0] START alltoall jit input=16MiB/rank
+Traceback (most recent call last):
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/verify.py", line 36, in run_check
+    ok = bool(fn())
+              ^^^^
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/verify.py", line 198, in <lambda>
+    run_check(label, lambda: check_payload(apply, data, expected))
+                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/verify.py", line 176, in check_payload
+    result = jax.block_until_ready(op(data))
+                                   ^^^^^^^^
+jax.errors.JaxRuntimeError: NOT_FOUND: No FFI handler registered for mpi_alltoall_ffi on a platform SYCL (canonical sycl)
+--------------------
+For simplicity, JAX has removed its internal frames from the traceback of the following exception. Set JAX_TRACEBACK_FILTERING=off to include these.
+[0] alltoall jit input=16MiB/rank match=False
+[0] elapsed=2.435s
+[0] FAILED checks: allreduce,allreduce_jit,allgather,allgather_jit,alltoall,alltoall_jit,bcast,gather,scatter,reduce,scan,send_recv,sendrecv,barrier,allreduce eager input=1MiB/rank,allreduce jit input=1MiB/rank,allgather eager input=1MiB/rank,allgather jit input=1MiB/rank,alltoall eager input=1MiB/rank,alltoall jit input=1MiB/rank,allreduce eager input=16MiB/rank,allreduce jit input=16MiB/rank,allgather eager input=16MiB/rank,allgather jit input=16MiB/rank,alltoall eager input=16MiB/rank,alltoall jit input=16MiB/rank
+RESULT FAIL
+[1] START allreduce eager input=16MiB/rank
+Traceback (most recent call last):
+[1] allreduce eager input=16MiB/rank match=False
+[1] START allreduce jit input=16MiB/rank
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/verify.py", line 36, in run_check
+    ok = bool(fn())
+              ^^^^
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/verify.py", line 198, in <lambda>
+    run_check(label, lambda: check_payload(apply, data, expected))
+                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/verify.py", line 176, in check_payload
+    result = jax.block_until_ready(op(data))
+                                   ^^^^^^^^
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/verify.py", line 186, in <lambda>
+    ("allreduce", lambda x: mpi4jax.allreduce(x, comm=comm, op=MPI.SUM),
+                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/mpi4jax-src/mpi4jax/_src/validation.py", line 90, in wrapped
+    return function(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/mpi4jax-src/mpi4jax/_src/collective_ops/allreduce.py", line 70, in allreduce
+    return mpi_allreduce_p.bind(x, op=op, comm=comm, transpose=False)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/venvs/jax-oneapi-0.12.1/lib/python3.12/site-packages/jax/_src/core.py", line 676, in bind
+    return self.bind_with_trace(prev_trace, args, avals, params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/venvs/jax-oneapi-0.12.1/lib/python3.12/site-packages/jax/_src/core.py", line 684, in bind_with_trace
+    return trace.process_primitive(self, args, params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/venvs/jax-oneapi-0.12.1/lib/python3.12/site-packages/jax/_src/core.py", line 1265, in process_primitive
+    return primitive.impl(*args, **params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/venvs/jax-oneapi-0.12.1/lib/python3.12/site-packages/jax/_src/dispatch.py", line 89, in apply_primitive
+    outs = fun(*args)
+           ^^^^^^^^^^
+jax.errors.JaxRuntimeError: NOT_FOUND: No FFI handler registered for mpi_allreduce_ffi on a platform SYCL (canonical sycl)
+--------------------
+For simplicity, JAX has removed its internal frames from the traceback of the following exception. Set JAX_TRACEBACK_FILTERING=off to include these.
+Traceback (most recent call last):
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/verify.py", line 36, in run_check
+    ok = bool(fn())
+              ^^^^
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/verify.py", line 198, in <lambda>
+    run_check(label, lambda: check_payload(apply, data, expected))
+                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/verify.py", line 176, in check_payload
+    result = jax.block_until_ready(op(data))
+                                   ^^^^^^^^
+jax.errors.JaxRuntimeError: NOT_FOUND: No FFI handler registered for mpi_allreduce_ffi on a platform SYCL (canonical sycl)
+[1] allreduce jit input=16MiB/rank match=False
+--------------------
+For simplicity, JAX has removed its internal frames from the traceback of the following exception. Set JAX_TRACEBACK_FILTERING=off to include these.
+[1] START allgather eager input=16MiB/rank
+Traceback (most recent call last):
+[1] allgather eager input=16MiB/rank match=False
+[1] START allgather jit input=16MiB/rank
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/verify.py", line 36, in run_check
+    ok = bool(fn())
+              ^^^^
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/verify.py", line 198, in <lambda>
+    run_check(label, lambda: check_payload(apply, data, expected))
+                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/verify.py", line 176, in check_payload
+    result = jax.block_until_ready(op(data))
+                                   ^^^^^^^^
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/verify.py", line 188, in <lambda>
+    ("allgather", lambda x: mpi4jax.allgather(x, comm=comm),
+                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/mpi4jax-src/mpi4jax/_src/validation.py", line 90, in wrapped
+    return function(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/mpi4jax-src/mpi4jax/_src/collective_ops/allgather.py", line 71, in allgather
+    return mpi_allgather_p.bind(
+           ^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/venvs/jax-oneapi-0.12.1/lib/python3.12/site-packages/jax/_src/core.py", line 676, in bind
+    return self.bind_with_trace(prev_trace, args, avals, params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/venvs/jax-oneapi-0.12.1/lib/python3.12/site-packages/jax/_src/core.py", line 684, in bind_with_trace
+    return trace.process_primitive(self, args, params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/venvs/jax-oneapi-0.12.1/lib/python3.12/site-packages/jax/_src/core.py", line 1265, in process_primitive
+    return primitive.impl(*args, **params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/venvs/jax-oneapi-0.12.1/lib/python3.12/site-packages/jax/_src/dispatch.py", line 89, in apply_primitive
+    outs = fun(*args)
+           ^^^^^^^^^^
+jax.errors.JaxRuntimeError: NOT_FOUND: No FFI handler registered for mpi_allgather_ffi on a platform SYCL (canonical sycl)
+--------------------
+For simplicity, JAX has removed its internal frames from the traceback of the following exception. Set JAX_TRACEBACK_FILTERING=off to include these.
+Traceback (most recent call last):
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/verify.py", line 36, in run_check
+    ok = bool(fn())
+              ^^^^
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/verify.py", line 198, in <lambda>
+    run_check(label, lambda: check_payload(apply, data, expected))
+                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/verify.py", line 176, in check_payload
+    result = jax.block_until_ready(op(data))
+                                   ^^^^^^^^
+jax.errors.JaxRuntimeError: NOT_FOUND: No FFI handler registered for mpi_allgather_ffi on a platform SYCL (canonical sycl)
+--------------------
+[1] allgather jit input=16MiB/rank match=False
+For simplicity, JAX has removed its internal frames from the traceback of the following exception. Set JAX_TRACEBACK_FILTERING=off to include these.
+[1] START alltoall eager input=16MiB/rank
+Traceback (most recent call last):
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/verify.py", line 36, in run_check
+    ok = bool(fn())
+              ^^^^
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/verify.py", line 198, in <lambda>
+    run_check(label, lambda: check_payload(apply, data, expected))
+                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/verify.py", line 176, in check_payload
+    result = jax.block_until_ready(op(data))
+                                   ^^^^^^^^
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/verify.py", line 190, in <lambda>
+    ("alltoall", lambda x: mpi4jax.alltoall(x, comm=comm),
+                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/mpi4jax-src/mpi4jax/_src/validation.py", line 90, in wrapped
+    return function(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/mpi4jax-src/mpi4jax/_src/collective_ops/alltoall.py", line 71, in alltoall
+    return mpi_alltoall_p.bind(
+           ^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/venvs/jax-oneapi-0.12.1/lib/python3.12/site-packages/jax/_src/core.py", line 676, in bind
+    return self.bind_with_trace(prev_trace, args, avals, params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/venvs/jax-oneapi-0.12.1/lib/python3.12/site-packages/jax/_src/core.py", line 684, in bind_with_trace
+    return trace.process_primitive(self, args, params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/venvs/jax-oneapi-0.12.1/lib/python3.12/site-packages/jax/_src/core.py", line 1265, in process_primitive
+    return primitive.impl(*args, **params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/venvs/jax-oneapi-0.12.1/lib/python3.12/site-packages/jax/_src/dispatch.py", line 89, in apply_primitive
+    outs = fun(*args)
+           ^^^^^^^^^^
+jax.errors.JaxRuntimeError: NOT_FOUND: No FFI handler registered for mpi_alltoall_ffi on a platform SYCL (canonical sycl)
+--------------------
+For simplicity, JAX has removed its internal frames from the traceback of the following exception. Set JAX_TRACEBACK_FILTERING=off to include these.
+[1] alltoall eager input=16MiB/rank match=False
+[1] START alltoall jit input=16MiB/rank
+Traceback (most recent call last):
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/verify.py", line 36, in run_check
+    ok = bool(fn())
+              ^^^^
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/verify.py", line 198, in <lambda>
+    run_check(label, lambda: check_payload(apply, data, expected))
+                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/foremans/jax-itex-pr345-cbe8a385.fIYUI8/verify.py", line 176, in check_payload
+    result = jax.block_until_ready(op(data))
+                                   ^^^^^^^^
+jax.errors.JaxRuntimeError: NOT_FOUND: No FFI handler registered for mpi_alltoall_ffi on a platform SYCL (canonical sycl)
+--------------------
+For simplicity, JAX has removed its internal frames from the traceback of the following exception. Set JAX_TRACEBACK_FILTERING=off to include these.
+[1] alltoall jit input=16MiB/rank match=False
+[1] elapsed=2.527s
+[1] FAILED checks: allreduce,allreduce_jit,allgather,allgather_jit,alltoall,alltoall_jit,bcast,gather,scatter,reduce,scan,send_recv,sendrecv,barrier,allreduce eager input=1MiB/rank,allreduce jit input=1MiB/rank,allgather eager input=1MiB/rank,allgather jit input=1MiB/rank,alltoall eager input=1MiB/rank,alltoall jit input=1MiB/rank,allreduce eager input=16MiB/rank,allreduce jit input=16MiB/rank,allgather eager input=16MiB/rank,allgather jit input=16MiB/rank,alltoall eager input=16MiB/rank,alltoall jit input=16MiB/rank
+RESULT FAIL
