@@ -190,6 +190,10 @@ PBS launchers set `PYTHONPATH=$ROOT/src` themselves. For direct runs (e.g. `pyth
 
 ## Inter-node collectives: JAX/mpi4jax vs PyTorch/xccl (measured)
 
+![Latency per collective vs message size, JAX/mpi4jax vs PyTorch/xccl](docs/assets/collectives-vs-torch.svg)
+
+Bars are per-op mean latency (log scale, lower is better). `reduce_scatter` shows torch only — this mpi4jax build has no `reduce_scatter`.
+
 2 nodes × 12 PVC tiles, 1 process/node, float32, `f32` sizes 4 KB–64 MB, 20 iters after 5 warmup,
 job 12487568 on Sunspot (mpi4jax/torch baseline; these are the original host-staged numbers, not the
 oneccl4jax per-GPU path) (`x1922c1s0b0n0`, `x1922c1s1b0n0`). Torch side = `frameworks/2026.1.0`
