@@ -143,3 +143,18 @@ freshly-written `mask_wrapper.sh`; fixed by using the committed
 If `~/oneccl-2021.15.2/include` is ever wiped: restore `include/oneapi/` from the
 oneCCL v2021.15.2 source tree (headers only, matching `oneccl-2021.15.2/lib/libccl.so`),
 or re-derive them from the Sunspot copy of the unpacked source.
+
+## TL;DR working recipe (moved from README, 2026-12-12)
+
+```bash
+V=/home/foremans/venvs/jax-oneapi-aurora
+export LD_LIBRARY_PATH=/opt/aurora/26.181.0/oneapi/mpi/latest/lib:/opt/aurora/26.26.0/oneapi/umf/1.0/lib:$V/lib
+export ZE_FLAT_DEVICE_HIERARCHY=FLAT
+$V/bin/python -c "import jax; print(jax.devices())"   # 12 devices
+```
+
+Do **not** put `/opt/aurora/26.26.0/oneapi/compiler/2025.3/lib` on `LD_LIBRARY_PATH`,
+and do not `source` its `vars.sh`. 2025.1 compiler env also passes; libfabric 2.3.1 fine.
+Multi-node oneCCL verification: `scripts/aurora_oneccl_verify.pbs` (jobs 9223823 and
+9203275, 24/24 `RESULT PASS`); Sunspot re-verify with `scripts/oneccl_verify24.pbs`
+(job 12488632) and Aurora 9223823 after the 2026-12 reorg.
