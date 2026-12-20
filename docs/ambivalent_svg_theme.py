@@ -55,7 +55,12 @@ PILOT_COLORS = {
 def theme_svg(
     path: Path, colors: dict[str, tuple[str, str]], title: str, description: str
 ) -> None:
-    """Add a solid canvas, accessible metadata, and dark-mode SVG styles."""
+    """Add a transparent canvas, accessible metadata, and dark-mode SVG styles.
+
+    The canvas rect is left in the markup with fill="none" so the page
+    background shows through in both light and dark mode; the media query no
+    longer paints a backdrop.
+    """
     colors = {"#838383": ("#4d5069", "#cccccc"), **colors}
     svg = path.read_text()
     svg = re.sub(
@@ -70,14 +75,13 @@ def theme_svg(
                 f' [{attr}="{light}"], [style*="{attr}: {light}"] '
                 f"{{ {attr}: {dark} !important; }}"
             )
-    background = '<rect id="eval-canvas" width="100%" height="100%" fill="#ffffff"/>'
+    background = '<rect id="eval-canvas" width="100%" height="100%" fill="none"/>'
     style = "\n".join(rules)
     metadata = (
         f'<title id="eval-title">{escape(title)}</title>\n'
         f'<desc id="eval-description">{escape(description)}</desc>\n'
         '<style type="text/css">\n'
         '@media (prefers-color-scheme: dark) {\n'
-        ' #eval-canvas { fill: #1c1c1c; }\n'
         f"{style}\n"
         "}\n</style>"
     )

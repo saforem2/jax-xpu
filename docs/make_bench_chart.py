@@ -78,7 +78,7 @@ fig.supxlabel("message size per rank (2 nodes × 12 PVC tiles, f32)", fontsize=1
 
 out = Path(__file__).with_name("assets") / "collectives-vs-torch.svg"
 out.parent.mkdir(exist_ok=True)
-fig.savefig(out)
+fig.savefig(out, transparent=True)
 ambivalent_svg_theme.theme_svg(
     out,
     ambivalent_svg_theme.PILOT_COLORS,
